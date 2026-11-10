@@ -196,6 +196,10 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
         await markSectorVisited(playerId, sectorId);
 
         const isAdmin = authPayload.role === 'admin';
+        const previousSession = onlinePlayers[playerId];
+        if (previousSession && previousSession.ws !== ws) {
+            previousSession.ws.close(1008, 'Session superseded by a newer login');
+        }
         onlinePlayers[playerId] = {
             ws,
             sector,
@@ -321,6 +325,8 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
         });
 
         ws.on('close', () => {
+            // A superseded socket no longer owns the session; the newer login does.
+            if (onlinePlayers[playerId]?.ws !== ws) return;
             void import('./handlers/port-haggle.js').then((m) => m.clearHaggleSession(playerId));
             const lastSector = onlinePlayers[playerId]?.sector;
             const lastUniverse = onlinePlayers[playerId]?.universeId;
