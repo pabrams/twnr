@@ -38,6 +38,7 @@ import { moveShipToSector } from '../db/queries/ship.js';
 import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { arriveInSector } from '../services/arrival.js';
+import { getDeployedDronesByOwnerBySector } from '../db/queries/drones.js';
 import { getCurrentPlanetBase } from '../services/planet-base-construction.js';
 import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
@@ -382,6 +383,13 @@ export async function serveBwarpBeam(
     }
     if (!Number.isInteger(targetSector) || targetSector <= 0) {
         return commandRefusal('noSuchSector');
+    }
+
+    if (
+        player.sector !== targetSector &&
+        (await getDeployedDronesByOwnerBySector(targetSector, playerId)) === 0
+    ) {
+        return commandRefusal('noDroneSignal');
     }
 
     if (!commit) {
