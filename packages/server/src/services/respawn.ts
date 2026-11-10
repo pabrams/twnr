@@ -22,6 +22,10 @@ export async function tryRespawnPlayer(playerId: number): Promise<RespawnOutcome
     await clearPlayerShip(playerId);
     await deleteShipByOwner(playerId);
 
-    await applyRespawnReset(playerId, startSectorId, universeConfig.startingCredits);
+    await applyRespawnReset(
+        playerId,
+        startSectorId,
+        row.starting_credits ?? universeConfig.startingCredits,
+    );
     return { kind: 'respawned' };
 }

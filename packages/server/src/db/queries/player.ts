@@ -566,6 +566,7 @@ export type RespawnInfoRow = {
     ship_destroyed_date: Date | null;
     universe_id: number;
     respawn_delay_seconds: number | null;
+    starting_credits: number | null;
 };
 
 export async function getRespawnInfo(
@@ -573,7 +574,8 @@ export async function getRespawnInfo(
     db: Queryable = pool,
 ): Promise<RespawnInfoRow | undefined> {
     const res = await db.query<RespawnInfoRow>(
-        `SELECT p.ship_destroyed_date, p.universe_id, us.respawn_delay_seconds
+        `SELECT p.ship_destroyed_date, p.universe_id, us.respawn_delay_seconds,
+                us.starting_credits
          FROM players p
          LEFT JOIN universe_settings us ON us.universe_id = p.universe_id
          WHERE p.id = $1`,

@@ -84,3 +84,25 @@ describe('Reconnecting after ship destruction', () => {
     }
   });
 });
+
+describe('Respawn credits', () => {
+  it("uses the universe's frozen starting credits, not the stock constant", async () => {
+    const original = await pool.query('SELECT starting_credits FROM universe_settings WHERE universe_id = $1', [UNIVERSE_ID]);
+    const stock = original.rows[0].starting_credits;
+    await pool.query('UPDATE universe_settings SET starting_credits = 7777 WHERE universe_id = $1', [UNIVERSE_ID]);
+    const attacker = await createPlayer(`rspc_atk_${Date.now()}`, OBSERVED_SECTOR, 5);
+    const defender = await createPlayer(`rspc_def_${Date.now()}`, OBSERVED_SECTOR);
+    let defenderWs;
+    try {
+      await destroyByAttack(attacker, defender);
+      await pool.query(`UPDATE players SET ship_destroyed_date = NOW() - INTERVAL '10 years' WHERE id = $1`, [defender.id]);
+
+      ({ ws: defenderWs } = await connectWS({ token: defender.token, universeId: UNIVERSE_ID }));
+      const row = await pool.query('SELECT credits FROM players WHERE id = $1', [defender.id]);
+      assert.equal(row.rows[0].credits, 7777);
+    } finally {
+      await pool.query('UPDATE universe_settings SET starting_credits = $2 WHERE universe_id = $1', [UNIVERSE_ID, stock]);
+      if (defenderWs) await closeWS(defenderWs);
+    }
+  });
+});
