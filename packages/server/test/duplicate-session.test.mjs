@@ -31,12 +31,10 @@ describe('Duplicate login for the same player', () => {
     const second = await connectWS({ token, universeId: UNIVERSE_ID });
     await second.ready;
     try {
-      // The old window is told it lost the session rather than silently going deaf.
       const closed = await firstClosed;
       assert.equal(closed.code, 1008);
       assert.match(closed.reason, /superseded/);
 
-      // The new session works, and the old socket's close must not have torn it down.
       const res = await wsRequest(second.ws, { type: Commands.SectorDisplay.name }, Commands.SectorDisplay.reply.name);
       assert.equal(res.outcome, 'ok');
 

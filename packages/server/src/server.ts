@@ -325,7 +325,6 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
         });
 
         ws.on('close', () => {
-            // A superseded socket no longer owns the session; the newer login does.
             if (onlinePlayers[playerId]?.ws !== ws) return;
             void import('./handlers/port-haggle.js').then((m) => m.clearHaggleSession(playerId));
             const lastSector = onlinePlayers[playerId]?.sector;
