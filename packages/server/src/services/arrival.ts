@@ -47,7 +47,7 @@ export async function arriveInSector(playerId: number): Promise<Arrival> {
         return { kind: 'clear', sectorData };
     }
 
-    enterEncounter(playerId);
+    await enterEncounter(playerId);
     const shipDrones = (await getShipDrones(playerId)) ?? 0;
     const ownership = sectorData.sectorDrones.ownership;
     const ownerName =

@@ -2,7 +2,6 @@ import { Events } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
 import { requireOnlinePlayer } from '../state/players.js';
 import { broadcastToSectorObservers } from '../services/sector-activity.js';
-import { isInEncounter } from '../services/encounter.js';
 import { refreshSectorObservation } from '../services/sector-observations.js';
 import { ownershipFrom } from '../services/owner-format.js';
 
@@ -45,9 +44,6 @@ export async function serveDeployMineInfo(
     if (player.docked || player.at_starbase) {
         return commandRefusal('docked');
     }
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
 
     const sectorDbId = player.sectorId;
 
@@ -88,9 +84,6 @@ export async function serveDeployMine(
     const player = requireOnlinePlayer(playerId);
     if (player.docked || player.at_starbase) {
         return commandRefusal('docked');
-    }
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
     }
 
     const sectorDbId = player.sectorId;
@@ -238,9 +231,6 @@ export async function serveMineDisruptor(
     const player = requireOnlinePlayer(playerId);
     if (player.docked || player.at_starbase) {
         return commandRefusal('docked');
-    }
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
     }
 
     const warps = await getGraph(player.universeId);

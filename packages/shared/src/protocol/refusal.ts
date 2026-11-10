@@ -19,6 +19,7 @@ export const RefusalReasonSchema = z.enum([
     'restrictedSector',
     'inEncounter',
     'noEncounter',
+    'encounterOver',
     'noPreviousSector',
     'shipNameRequired',
     // resources

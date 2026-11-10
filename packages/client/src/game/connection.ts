@@ -1,5 +1,5 @@
 import type { Refusal, ServerEnvelope } from '@twnr/shared';
-import { Commands, Events, ServerEnvelopeSchema } from '@twnr/shared';
+import { Commands, Events, Menu, ServerEnvelopeSchema, command } from '@twnr/shared';
 import type { GameContext } from './types.js';
 
 import { render } from './renderer.js';
@@ -24,6 +24,11 @@ function isRefusal(msg: ServerEnvelope): msg is ServerEnvelope & Refusal {
 
 function renderRefusal(ctx: GameContext, msg: ServerEnvelope & Refusal): void {
     ctx.io.term.writeln(render(REFUSAL[msg.reason], labelRefusalDetail(msg.detail ?? {})));
+    if (msg.reason === 'encounterOver') {
+        ctx.world.mode = Menu.Sector;
+        ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
+        return;
+    }
     dispatchRefusal(ctx, msg);
 }
 

@@ -122,7 +122,7 @@ describe('Drone encounters', () => {
     }
   });
 
-  it('ends the encounter as a victory if the drones vanish before the attack', async () => {
+  it('clears a stale encounter on the next command without executing it', async () => {
     const attacker = await createPlayer(`enc_vanish_${Date.now()}`, 1, 10);
     const enemy = await createPlayer(`enc_vanish_owner_${Date.now()}`, 1);
     const { ws, ready } = await connectWS({ token: attacker.token, universeId: UNIVERSE_ID });
@@ -136,8 +136,8 @@ describe('Drone encounters', () => {
 
       await clearDrones(target);
       const fought = await wsRequest(ws, { type: Commands.AttackSectorDrones.name, drones: 1 }, Commands.AttackSectorDrones.reply.name);
-      assert.equal(fought.victory, true);
-      assert.equal(fought.dronesLost, 0);
+      assert.equal(fought.outcome, 'refused');
+      assert.equal(fought.reason, 'encounterOver');
 
       const freed = await wsRequest(ws, { type: Commands.DeployDronesInfo.name }, Commands.DeployDronesInfo.reply.name);
       assert.equal(freed.outcome, 'ok');
@@ -388,7 +388,8 @@ describe('Surrender and self-destruct', () => {
 
       await clearDrones(target);
       const res = await wsRequest(ws, { type: Commands.Surrender.name }, Commands.Surrender.reply.name);
-      assert.equal(res.outcome, 'encounterOver');
+      assert.equal(res.outcome, 'refused');
+      assert.equal(res.reason, 'encounterOver');
 
       const unblocked = await wsRequest(ws, { type: Commands.DeployDronesInfo.name }, Commands.DeployDronesInfo.reply.name);
       assert.equal(unblocked.outcome, 'ok');
@@ -421,6 +422,83 @@ describe('Surrender and self-destruct', () => {
       assert.equal(evt.rows[0].payload.victim.playerId, p.id);
     } finally {
       await closeWS(ws);
+    }
+  });
+});
+
+describe('Encounter persistence and command gate', () => {
+  it('keeps the encounter across a disconnect and restores it on reconnect', async () => {
+    const p = await createPlayer(`per_p_${Date.now()}`, 1, 10);
+    const enemy = await createPlayer(`per_e_${Date.now()}`, 1);
+    let ws, target;
+    try {
+      ({ ws } = await (async () => {
+        const c = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+        await c.ready;
+        return c;
+      })());
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      const flag = await pool.query('SELECT in_drone_encounter FROM players WHERE id = $1', [p.id]);
+      assert.equal(flag.rows[0].in_drone_encounter, true);
+
+      await closeWS(ws);
+      const re = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+      ws = re.ws;
+      assert.equal(re.welcome.location, 'droneEncounter');
+      await re.ready;
+
+      // The gate still holds: a hyperspace jump (an old escape hole) is refused.
+      const jump = await wsRequest(ws, { type: Commands.HyperspaceJump.name, targetSector: 1 }, Commands.HyperspaceJump.reply.name);
+      assert.equal(jump.outcome, 'refused');
+      assert.equal(jump.reason, 'inEncounter');
+
+      // Allowed commands still work.
+      const disp = await wsRequest(ws, { type: Commands.SectorDisplay.name }, Commands.SectorDisplay.reply.name);
+      assert.equal(disp.outcome, 'ok');
+
+      // Retreat resolves it.
+      const retreat = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
+      assert.equal(retreat.outcome, 'ok');
+      const cleared = await pool.query('SELECT in_drone_encounter FROM players WHERE id = $1', [p.id]);
+      assert.equal(cleared.rows[0].in_drone_encounter, false);
+    } finally {
+      if (target) await clearDrones(target);
+      if (ws) await closeWS(ws);
+    }
+  });
+
+  it('silently clears the flag on reconnect when the drones are gone', async () => {
+    const p = await createPlayer(`perg_p_${Date.now()}`, 1, 10);
+    const enemy = await createPlayer(`perg_e_${Date.now()}`, 1);
+    let ws, target;
+    try {
+      const c = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+      ws = c.ws;
+      await c.ready;
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      await closeWS(ws);
+      await clearDrones(target);
+
+      const re = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+      ws = re.ws;
+      assert.equal(re.welcome.location, 'sector');
+      await re.ready;
+      const flag = await pool.query('SELECT in_drone_encounter FROM players WHERE id = $1', [p.id]);
+      assert.equal(flag.rows[0].in_drone_encounter, false);
+
+      const free = await wsRequest(ws, { type: Commands.DeployDronesInfo.name }, Commands.DeployDronesInfo.reply.name);
+      assert.equal(free.outcome, 'ok');
+    } finally {
+      if (target) await clearDrones(target);
+      if (ws) await closeWS(ws);
     }
   });
 });

@@ -73,10 +73,6 @@ export async function serveDeployDronesInfo(
         return commandRefusal('docked');
     }
 
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
-
     const shipInfo = await getShipDronesAndMaxInfo(playerId);
     if (!shipInfo) return { outcome: 'noShip' };
     const sectorDrones = await getSectorDrones(player.sector, player.universeId);
@@ -107,10 +103,6 @@ export async function serveDeployDrones(
 
     if (player.docked) {
         return commandRefusal('docked');
-    }
-
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
     }
 
     const sectorId = player.sector;
@@ -250,7 +242,7 @@ export async function serveAttackSectorDrones(
             const existing = await getSectorDronesRowForUpdate(sectorDbId, client);
             if (!existing || existing.quantity <= 0) {
                 // The drones went away while the player was deciding: the encounter is over.
-                leaveEncounter(playerId);
+                await leaveEncounter(playerId);
                 throw abort({
                     outcome: 'ok',
                     victory: true,
@@ -317,7 +309,7 @@ export async function serveAttackSectorDrones(
         },
         async (result) => {
             const { ownerId, k, newShipDrones, newSectorDrones, victory } = result;
-            if (victory) leaveEncounter(playerId);
+            if (victory) await leaveEncounter(playerId);
 
             const { insertSystemMemo } = await import('../db/queries/message.js');
             const mailRecipients: number[] = [];
@@ -392,7 +384,7 @@ export async function serveSurrender(playerId: number): Promise<CommandResult<'S
 
     const hostile = await hasEnemyDronesInSector(player.sector, player.universeId, playerId);
     if (!hostile) {
-        leaveEncounter(playerId);
+        await leaveEncounter(playerId);
         return { outcome: 'encounterOver' };
     }
 
@@ -406,7 +398,7 @@ export async function serveSurrender(playerId: number): Promise<CommandResult<'S
         return commandRefusal('noShip');
     }
 
-    leaveEncounter(playerId);
+    await leaveEncounter(playerId);
     closeDestroyedSession(playerId, 'Ship destroyed');
     return {
         outcome: 'destroyed',
@@ -440,7 +432,7 @@ export async function serveRetreatFromDrones(
         return commandRefusal('insufficientTurns');
     }
 
-    leaveEncounter(playerId);
+    await leaveEncounter(playerId);
     const retreatSectorId = await resolveSectorId(retreatSector, universeId);
     player.sector = retreatSector;
     player.sectorId = retreatSectorId;

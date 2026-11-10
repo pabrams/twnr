@@ -10,7 +10,6 @@ import { broadcastSectorActivity } from '../services/sector-activity.js';
 import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
 import { sendEnvelope } from '../state/messaging.js';
 import { buildSectorDisplayData } from '../services/sector-display.js';
-import { isInEncounter } from '../services/encounter.js';
 
 import {
     setDocked,
@@ -116,10 +115,6 @@ export async function serveDock(playerId: number): Promise<CommandResult<'Dock'>
 
     if (player.docked) {
         return commandRefusal('alreadyDocked');
-    }
-
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
     }
 
     const [p, cargo, xp] = await Promise.all([
@@ -362,10 +357,6 @@ export async function servePortTransaction(
 
 export async function serveDockStarbase(playerId: number): Promise<CommandResult<'DockStarbase'>> {
     const player = requireOnlinePlayer(playerId);
-
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
 
     const starbasePort = await getPortAtSector(player.sector, player.universeId);
     if (starbasePort?.class !== 9) {

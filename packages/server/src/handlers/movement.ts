@@ -6,7 +6,6 @@ import { broadcastPlayerMoved } from '../services/sector-activity.js';
 import { getGraph } from '../state/graph-cache.js';
 import { getWarpRefs, resolveSectorId } from '../services/sector-lookup.js';
 import { buildSectorDisplayData } from '../services/sector-display.js';
-import { isInEncounter } from '../services/encounter.js';
 import { arriveInSector } from '../services/arrival.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { moveToSector, markSectorVisited, getPreviousSectorNumber } from '../db/queries/player.js';
@@ -37,10 +36,6 @@ export async function serveMove(
     }
 
     const player = requireOnlinePlayer(playerId);
-
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
 
     const universeId = player.universeId;
     const [ctx, warps] = await Promise.all([

@@ -225,6 +225,7 @@ export type PlayerConnectRow = {
     ship_name: string | null;
     ship_display_name: string | null;
     clan_id: number | null;
+    in_drone_encounter: boolean;
 };
 
 export async function getPlayerConnectInfo(
@@ -236,7 +237,7 @@ export async function getPlayerConnectInfo(
         `SELECT p.id, p.name, p.current_sector_id, p.ship_id, s.sector_number,
                 st.slug AS ship_type_slug, st.display_name AS ship_display_name,
                 sh.name AS ship_name,
-                p.clan_id
+                p.clan_id, p.in_drone_encounter
          FROM players p
          LEFT JOIN sectors s ON p.current_sector_id = s.id
          LEFT JOIN ships sh ON p.ship_id = sh.id

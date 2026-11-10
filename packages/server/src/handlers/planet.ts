@@ -3,7 +3,6 @@ import type { CommandRequest } from '@twnr/shared';
 import { requireOnlinePlayer } from '../state/players.js';
 import { buildSectorDisplayData } from '../services/sector-display.js';
 import { broadcastSectorActivity } from '../services/sector-activity.js';
-import { isInEncounter } from '../services/encounter.js';
 
 import {
     getEarthId,
@@ -69,10 +68,6 @@ export async function serveSectorPlanets(
 ): Promise<CommandResult<'SectorPlanets'>> {
     const player = requireOnlinePlayer(playerId);
 
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
-
     if (player.sector === 1) {
         const earthId = await getEarthId(player.universeId);
         if (earthId) {
@@ -95,10 +90,6 @@ export async function serveLandOnPlanet(
 ): Promise<CommandResult<'LandOnPlanet'>> {
     const { planetId } = data;
     const player = requireOnlinePlayer(playerId);
-
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
 
     const planet = await getPlanetInSector(planetId, player.sector, player.universeId);
     if (!planet) {
@@ -308,10 +299,6 @@ export async function serveTerraformInfo(
 ): Promise<CommandResult<'TerraformInfo'>> {
     const player = requireOnlinePlayer(playerId);
 
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
-
     const sectorId = player.sector;
     const universeId = player.universeId;
     const sector = await getSectorByNumber(sectorId, universeId);
@@ -332,10 +319,6 @@ export async function serveUseTerraformDevice(
 
     const sectorId = player.sector;
     const universeId = player.universeId;
-
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
-    }
 
     const sector = await getSectorByNumber(sectorId, universeId);
     const sectorName = sector?.name;

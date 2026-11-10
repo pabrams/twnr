@@ -31,7 +31,6 @@ import {
     shipDestroyDefenderPenalty,
 } from '../services/combat-rewards.js';
 import { recordGameEvent } from '../services/game-events.js';
-import { isInEncounter } from '../services/encounter.js';
 import { destroyOwnShip } from '../services/ship-destruction.js';
 import { broadcastToSectorObservers } from '../services/sector-activity.js';
 import { sendStatsSnapshot } from '../services/stats-snapshot.js';
@@ -56,7 +55,6 @@ function defenderAttackMemo(
 async function findAttackerRefusal(playerId: number): Promise<Refusal | null> {
     const player = requireOnlinePlayer(playerId);
     if (player.docked || player.at_starbase) return commandRefusal('docked');
-    if (isInEncounter(playerId)) return commandRefusal('inEncounter');
     if ((await getOnPlanetId(playerId)) !== null) return commandRefusal('onPlanet');
     if ((await getPlayerShipId(playerId)) === null) return commandRefusal('noShip');
     return null;
@@ -330,7 +328,6 @@ export async function serveSelfDestruct(playerId: number): Promise<CommandResult
     const player = requireOnlinePlayer(playerId);
 
     if (player.docked || player.at_starbase) return commandRefusal('docked');
-    if (isInEncounter(playerId)) return commandRefusal('inEncounter');
     if ((await getOnPlanetId(playerId)) !== null) return commandRefusal('onPlanet');
 
     const deltas = await destroyOwnShip(playerId, 'selfDestruct');

@@ -1,4 +1,4 @@
-import { Commands, command } from '@twnr/shared';
+import { Commands, Menu, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import { EVENT, NEWS } from '../messages/index.js';
@@ -7,11 +7,15 @@ import { request } from '../routines/io.js';
 import { renderMailEntries } from '../display-mail.js';
 import { showGalacticNews } from '../routines/news.js';
 
-type ConnectFlowCtx = Pick<GameContext, 'io' | 'input' | 'player'>;
+type ConnectFlowCtx = Pick<GameContext, 'io' | 'input' | 'player' | 'world'>;
 
 export async function runConnectFlow(ctx: ConnectFlowCtx): Promise<void> {
     await offerTodaysNews(ctx);
     await checkConnectMail(ctx);
+    if (ctx.world.mode === Menu.DroneEncounter) {
+        ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
+        return;
+    }
     ctx.io.submitLineFromMap('');
 }
 

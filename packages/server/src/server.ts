@@ -29,6 +29,8 @@ import { tryRespawnPlayer } from './services/respawn.js';
 import { grantStartingShip } from './services/starting-ship.js';
 import { startHourlyScheduler } from './services/hourly-jobs.js';
 import { sendStatsSnapshot } from './services/stats-snapshot.js';
+import { leaveEncounter } from './services/encounter.js';
+import { hasEnemyDronesInSector } from './db/queries/drones.js';
 
 const app: ReturnType<typeof express> = express();
 app.set('trust proxy', 1);
@@ -213,7 +215,19 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
             getOnPlanetId(playerId),
         ]);
 
-        const welcomeLocation = onPlanetId !== null ? 'planet' : 'sector';
+        if (playerRow.in_drone_encounter) {
+            if (await hasEnemyDronesInSector(sector, universeId, playerId)) {
+                onlinePlayers[playerId].inEncounter = true;
+            } else {
+                await leaveEncounter(playerId);
+            }
+        }
+
+        const welcomeLocation = onlinePlayers[playerId].inEncounter
+            ? 'droneEncounter'
+            : onPlanetId !== null
+              ? 'planet'
+              : 'sector';
         const welcomeMsg: ServerEnvelope = {
             type: Events.Welcome.name,
             playerId,

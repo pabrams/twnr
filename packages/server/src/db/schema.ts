@@ -364,6 +364,7 @@ export const connectDB = async (): Promise<void> => {
         last_login_at TIMESTAMPTZ,
         last_logout_at TIMESTAMPTZ,
         docked BOOLEAN NOT NULL DEFAULT FALSE,
+        in_drone_encounter BOOLEAN NOT NULL DEFAULT FALSE,
         on_planet_id INTEGER DEFAULT NULL,
         turns INTEGER NOT NULL DEFAULT 0,
         last_turns_granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

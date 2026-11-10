@@ -12,7 +12,6 @@ import {
     deleteSectorBeacon,
 } from '../db/queries/beacons.js';
 import { getShipDronesForUpdate, setShipDrones } from '../db/queries/ship.js';
-import { isInEncounter } from '../services/encounter.js';
 import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 const BEACON_HW_NAME = 'buoy';
@@ -24,9 +23,6 @@ export async function serveReleaseBeacon(
 
     if (player.docked || player.at_starbase) {
         return commandRefusal('docked');
-    }
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
     }
 
     const message = data.message;
@@ -64,9 +60,6 @@ export async function serveAttackBeacon(playerId: number): Promise<CommandResult
 
     if (player.docked || player.at_starbase) {
         return commandRefusal('docked');
-    }
-    if (isInEncounter(playerId)) {
-        return commandRefusal('inEncounter');
     }
 
     const sectorDbId = player.sectorId;
