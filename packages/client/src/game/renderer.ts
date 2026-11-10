@@ -122,6 +122,10 @@ export function render(template: string, vars: Record<string, unknown> = {}): st
         const tag = parts[i];
         if (tag.startsWith('/')) {
             const name = tag.slice(1);
+            if (parseTag(name) === null) {
+                out += `[${tag}]`;
+                continue;
+            }
             const idx = stack.map((s) => s.name).lastIndexOf(name);
             if (idx === -1) continue;
             stack.splice(idx, 1);
@@ -129,7 +133,11 @@ export function render(template: string, vars: Record<string, unknown> = {}): st
             out += frameCode(effectiveFrame(stack.map((s) => s.frame)));
         } else {
             const frame = parseTag(tag);
-            if (!frame) continue;
+            if (!frame) {
+                // Not a colour tag: literal text such as the [N] default marker.
+                out += `[${tag}]`;
+                continue;
+            }
             stack.push({ name: tag, frame });
             out += frameCode(frame);
         }
@@ -167,9 +175,17 @@ export function renderTaggedHtml(tagged: string): DocumentFragment {
         const tag = parts[i];
         if (tag.startsWith('/')) {
             const name = tag.slice(1);
+            if (parseTag(name) === null) {
+                frag.appendChild(document.createTextNode(`[${tag}]`));
+                continue;
+            }
             const idx = stack.lastIndexOf(name);
             if (idx !== -1) stack.splice(idx, 1);
         } else {
+            if (parseTag(tag) === null) {
+                frag.appendChild(document.createTextNode(`[${tag}]`));
+                continue;
+            }
             stack.push(tag);
         }
     }
