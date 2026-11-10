@@ -48,6 +48,7 @@ export const RefusalReasonSchema = z.enum([
     'hostileDronesPresent',
     'noHyperspaceDrive',
     'noDroneSignal',
+    'noLimpet',
     // trading
     'portDoesNotTrade',
     'insufficientPortStock',

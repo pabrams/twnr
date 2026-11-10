@@ -17,6 +17,7 @@ export const REFUSAL = makeDomain('REFUSAL', {
     inEncounter: '[br]Resolve the drone encounter first.[/br]',
     noEncounter: '[br]There is no drone encounter to resolve.[/br]',
     encounterOver: '[g]The hostile drones are gone.[/g]',
+    noLimpet: '[br]No limpet is attached to your ship.[/br]',
     noPreviousSector: '[br]There is no previous sector to retreat to.[/br]',
     shipNameRequired: '[br]Name your ship first.[/br]',
 

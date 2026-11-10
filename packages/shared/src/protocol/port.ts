@@ -163,6 +163,17 @@ export const DockStarbase = defineCommand('dockStarbase', {
             class0Prices: Class0PriceListSchema,
             credits: Num.optional(),
             shipInfo: ShipInfoEmbedSchema.optional(),
+            limpet: z.object({ fee: Num }).optional(),
+        },
+    }),
+});
+
+export const RemoveLimpet = defineCommand('removeLimpet', {
+    request: {},
+    reply: outcomes({
+        ok: {
+            fee: Num,
+            credits: Num,
         },
     }),
 });

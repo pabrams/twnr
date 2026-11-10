@@ -102,6 +102,7 @@ export const Commands = {
     Jettison: port.Jettison,
     PortTransaction: port.PortTransaction,
     DockStarbase: port.DockStarbase,
+    RemoveLimpet: port.RemoveLimpet,
     LeaveStarbase: port.LeaveStarbase,
     HaggleOpen: port.HaggleOpen,
     HaggleCounter: port.HaggleCounter,

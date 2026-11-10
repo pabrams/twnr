@@ -71,6 +71,7 @@ const handlers: HandlerMap = {
     [Commands.Undock.reply.name]: port.undock,
     [Commands.Jettison.reply.name]: port.jettison,
     [Commands.DockStarbase.reply.name]: port.dockStarbase,
+    [Commands.RemoveLimpet.reply.name]: port.removeLimpet,
     [Commands.LeaveStarbase.reply.name]: port.leaveStarbase,
 
     [Commands.BuyDrones.reply.name]: hardwareStore.buyDrones,

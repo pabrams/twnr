@@ -8,12 +8,12 @@ import {
 } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT, TRANSACTION, PORT } from '../messages/index.js';
+import { EVENT, TRANSACTION, PORT, STARBASE } from '../messages/index.js';
 import { showCommerceReport, showSectorDisplay, type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
 import { type MenuArgsSlot } from '../routines/types.js';
-import { askNumber } from '../routines/prompts.js';
+import { askNumber, askConfirm } from '../routines/prompts.js';
 import { awaitResponse } from '../routines/io.js';
 import type { ReplyHandler } from './index.js';
 import { fmt, refreshMinimap, renderAttributeChange, type RefreshMinimapCtx } from './utils.js';
@@ -289,6 +289,25 @@ export const dockStarbase: ReplyHandler<'DockStarbase', PortContext> = (ctx, msg
             holds: msg.shipInfo.holds,
             maxHolds: msg.shipInfo.maxHolds,
         };
+    }
+    if (msg.limpet) {
+        void offerLimpetRemoval(ctx, msg.limpet.fee);
+    }
+};
+
+async function offerLimpetRemoval(ctx: PortContext, fee: number): Promise<void> {
+    ctx.io.term.writeln(render(STARBASE.limpetDetected, { fee: fmt(fee) }));
+    const ok = await askConfirm(ctx, render(STARBASE.limpetRemovePrompt), { defaultValue: false });
+    if (!ok) return;
+    ctx.io.sendMsg(command(Commands.RemoveLimpet, {}));
+}
+
+export const removeLimpet: ReplyHandler<'RemoveLimpet', PortContext> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(STARBASE.limpetRemoved, { fee: fmt(msg.fee), credits: fmt(msg.credits) }),
+    );
+    if (ctx.starbase.class0ShipState) {
+        ctx.starbase.class0ShipState.credits = msg.credits;
     }
 };
 

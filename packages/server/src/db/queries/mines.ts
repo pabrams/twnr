@@ -200,6 +200,32 @@ export type SeekerAttachmentRow = {
     owner_clan_id: number | null;
 };
 
+export async function getSeekerAttachment(
+    shipId: number,
+    db: Queryable = pool,
+): Promise<SeekerAttachmentRow | undefined> {
+    const res = await db.query<SeekerAttachmentRow>(
+        `SELECT ship_id, owner_player_id, owner_clan_id
+         FROM seeker_attachments
+         WHERE ship_id = $1`,
+        [shipId],
+    );
+    return res.rows[0];
+}
+
+export async function getLimpetRemovalFee(
+    universeId: number,
+    db: Queryable = pool,
+): Promise<number> {
+    const res = await db.query<{ limpet_removal_fee: number }>(
+        'SELECT limpet_removal_fee FROM universe_settings WHERE universe_id = $1',
+        [universeId],
+    );
+    const row = res.rows[0];
+    if (!row) throw new Error(`No universe_settings row for universe ${universeId}`);
+    return row.limpet_removal_fee;
+}
+
 export async function getSeekerAttachmentForUpdate(
     shipId: number,
     db: Queryable = pool,

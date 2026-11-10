@@ -18,6 +18,7 @@ import {
     addCredits,
     adjustReputationAndExperience,
     getPlayerExperience,
+    getCreditsForUpdate,
 } from '../db/queries/player.js';
 import {
     getPortAtSector,
@@ -40,6 +41,13 @@ import { insertMemo } from '../db/queries/message.js';
 import { getPlayerShipId } from '../db/queries/player.js';
 import { experienceDeltas, scalarDelta } from '../game-config.js';
 import { notifyTurnChange } from '../services/notify.js';
+import { notifyDefenseOwners } from '../services/defense-owners.js';
+import {
+    getSeekerAttachment,
+    getSeekerAttachmentForUpdate,
+    deleteSeekerAttachment,
+    getLimpetRemovalFee,
+} from '../db/queries/mines.js';
 import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 const EMPTY_CARGO = { fuel: 0, organics: 0, equipment: 0, colonists: 0 };
@@ -379,15 +387,21 @@ export async function serveDockStarbase(playerId: number): Promise<CommandResult
         void broadcastSectorActivity(playerId, 'dock', starbasePort.name ?? null);
     }
 
-    const [priceRows, ship] = await Promise.all([
+    const [priceRows, ship, shipId] = await Promise.all([
         getHardwarePricesForUniverse(player.universeId),
         getShipInfo(playerId),
+        getPlayerShipId(playerId),
     ]);
+    let limpet: { fee: number } | undefined;
+    if (shipId !== null && (await getSeekerAttachment(shipId))) {
+        limpet = { fee: await getLimpetRemovalFee(player.universeId) };
+    }
     return {
         outcome: 'ok',
         prices: priceRows.map((r) => ({ name: r.name, label: r.label, price: r.price })),
         class0Prices: currentClass0Prices(),
         credits: ship?.credits,
+        limpet,
         shipInfo: ship
             ? {
                   shipTypeName: ship.ship_type_name,
@@ -400,6 +414,54 @@ export async function serveDockStarbase(playerId: number): Promise<CommandResult
               }
             : undefined,
     };
+}
+
+export async function serveRemoveLimpet(playerId: number): Promise<CommandResult<'RemoveLimpet'>> {
+    const player = requireOnlinePlayer(playerId);
+
+    if (!player.at_starbase) {
+        return commandRefusal('notAtStarbase');
+    }
+
+    const shipId = await getPlayerShipId(playerId);
+    if (shipId === null) {
+        return commandRefusal('noShip');
+    }
+
+    return mutateAndReply(
+        async (client, abort) => {
+            const attachment = await getSeekerAttachmentForUpdate(shipId, client);
+            if (!attachment) throw abort(commandRefusal('noLimpet'));
+
+            const fee = await getLimpetRemovalFee(player.universeId, client);
+            const credits = await getCreditsForUpdate(playerId, client);
+            if (credits === undefined || credits < fee) {
+                throw abort(commandRefusal('insufficientCredits', { needed: fee }));
+            }
+
+            await deductCredits(playerId, fee, client);
+            await deleteSeekerAttachment(shipId, client);
+
+            return {
+                fee,
+                credits: credits - fee,
+                ownerPlayerId: attachment.owner_player_id,
+                ownerClanId: attachment.owner_clan_id,
+            };
+        },
+        async (result) => {
+            const body = `Your limpet mine attached to ${player.name}'s ship was removed at the starbase.`;
+            await notifyDefenseOwners({
+                ownerPlayerId: result.ownerPlayerId,
+                ownerClanId: result.ownerClanId,
+                excludePlayerId: playerId,
+                event: { type: Events.Notice.name, senderLabel: 'Mine Tracking', body },
+                mailSubject: 'Mine Tracking',
+                mails: [{ kind: 'limpet_removed', body }],
+            });
+            return { outcome: 'ok', fee: result.fee, credits: result.credits };
+        },
+    );
 }
 
 export async function serveLeaveStarbase(

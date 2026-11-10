@@ -15,6 +15,7 @@ export const universeConfig = {
     maxPlanetsPerSector: 6,
     respawnDelaySeconds: 86400,
     proximityMineDamage: 100,
+    limpetRemovalFee: 5000,
     proximityDetonationPct: 50,
     seekerVictimNoticePct: 25,
     mineDisruptorMin: 3,

@@ -22,6 +22,7 @@ import {
     servePortTransaction,
     serveDockStarbase,
     serveLeaveStarbase,
+    serveRemoveLimpet,
 } from './port.js';
 import { serveConstructPortInfo, serveBuildPort, serveUpgradePort } from './port-construction.js';
 import {
@@ -146,6 +147,7 @@ const handlers: HandlerMap = {
     UseTerraformDevice: serveUseTerraformDevice,
     SetTerraformedPlanet: serveSetTerraformedPlanet,
     DockStarbase: serveDockStarbase,
+    RemoveLimpet: serveRemoveLimpet,
     LeaveStarbase: serveLeaveStarbase,
     BuyHardware: serveBuyHardware,
     TakeColonists: serveTakeColonists,
