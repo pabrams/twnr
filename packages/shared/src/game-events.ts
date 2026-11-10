@@ -71,6 +71,22 @@ export const GameEventSchema = z.discriminatedUnion('kind', [
         planet: GameEventPlanetRefSchema,
         sectorNumber: Int,
     }),
+    z.object({
+        kind: z.literal('port_construction_advanced'),
+        portName: Str,
+        sectorNumber: Int,
+        day: Int,
+        daysRequired: Int,
+        owner: GameEventOwnerRefSchema,
+    }),
+    z.object({
+        kind: z.literal('port_construction_halted'),
+        portName: Str,
+        sectorNumber: Int,
+        day: Int,
+        daysRequired: Int,
+        owner: GameEventOwnerRefSchema,
+    }),
     z.object({ kind: z.literal('player_joined_universe'), player: GameEventPlayerRefSchema }),
     z.object({
         kind: z.literal('player_issued_ship'),

@@ -44,6 +44,10 @@ export const NEWS_EVENT = makeDomain('NEWS_EVENT', {
     clan_disbanded: '{clan} has been disbanded.',
     planet_claimed: '[bc]{planet}[/bc] has been claimed by {owner}.',
     port_built: 'A new port has opened in sector [by]{sector}[/by].',
+    port_construction_advanced:
+        'Construction of [bc]{port}[/bc] in sector [by]{sector}[/by] reaches day [by]{day}[/by] of [by]{daysRequired}[/by].',
+    port_construction_halted:
+        'Construction of [bc]{port}[/bc] in sector [by]{sector}[/by] has stalled for lack of materials.',
     base_upgraded:
         '[bc]{planet}[/bc] has completed construction of a level [by]{level}[/by] planetary bastion.',
 } satisfies Record<GameEventKind, string>);

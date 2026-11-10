@@ -127,6 +127,14 @@ export function renderNewsEvent(event: GameEvent): string {
                 claimedBy: event.claimedBy.name,
                 sector: event.sectorNumber,
             });
+        case 'port_construction_advanced':
+        case 'port_construction_halted':
+            return render(NEWS_EVENT[event.kind], {
+                port: event.portName,
+                sector: event.sectorNumber,
+                day: event.day,
+                daysRequired: event.daysRequired,
+            });
         case 'port_built':
             return render(NEWS_EVENT[event.kind], {
                 port: event.portName,

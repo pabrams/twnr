@@ -18,6 +18,8 @@ const VISIBILITY_BY_KIND: Record<GameEventKind, GameEventVisibility> = {
     clan_disbanded: 'galactic',
     planet_claimed: 'galactic',
     port_built: 'galactic',
+    port_construction_advanced: 'galactic',
+    port_construction_halted: 'galactic',
     base_upgraded: 'galactic',
 };
 

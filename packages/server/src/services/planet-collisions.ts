@@ -10,6 +10,9 @@ import { insertSystemMemo } from '../db/queries/message.js';
 import { listPlayersOnPlanet } from '../db/queries/player.js';
 import { recordGameEvent } from './game-events.js';
 import { notifyPlanetDestroyed, type PlanetDestructionNotice } from './planet-destruction.js';
+import { Events } from '@twnr/shared';
+import { onlinePlayers } from '../state/players.js';
+import { sendEnvelope } from '../state/messaging.js';
 
 const SENDER_LABEL = 'Galactic Planet Registry';
 const KIND_COLLISION = 'planet_collision';
@@ -47,10 +50,12 @@ function destructionNotice(
     };
 }
 
+type OwnerNotice = { recipients: number[]; body: string };
+
 async function resolveCollision(
     collision: DueCollisionRow,
     client: Queryable,
-): Promise<PlanetDestructionNotice[]> {
+): Promise<{ notices: PlanetDestructionNotice[]; ownerNotice: OwnerNotice }> {
     const recipients = new Set([
         ...(await ownerRecipients(
             collision.planet_owner_player_id,
@@ -103,25 +108,39 @@ async function resolveCollision(
         },
         client,
     );
-    return notices;
+    return { notices, ownerNotice: { recipients: [...recipients], body } };
 }
 
 export async function resolveDuePlanetCollisions(): Promise<number> {
-    const notices = await withTransaction(async (client) => {
+    const { notices, ownerNotices } = await withTransaction(async (client) => {
         const due = await listDueCollisionsForUpdate(client);
         const destroyed = new Set<number>();
         const pending: PlanetDestructionNotice[] = [];
+        const owners: OwnerNotice[] = [];
         for (const collision of due) {
             // A planet already lost to an earlier collision this run can't collide again.
             if (destroyed.has(collision.planet_id) || destroyed.has(collision.colliding_with_id)) {
                 continue;
             }
-            pending.push(...(await resolveCollision(collision, client)));
+            const resolved = await resolveCollision(collision, client);
+            pending.push(...resolved.notices);
+            owners.push(resolved.ownerNotice);
             destroyed.add(collision.planet_id);
             destroyed.add(collision.colliding_with_id);
         }
-        return pending;
+        return { notices: pending, ownerNotices: owners };
     });
+    for (const owner of ownerNotices) {
+        for (const rid of owner.recipients) {
+            if (onlinePlayers[rid]) {
+                sendEnvelope(rid, {
+                    type: Events.Notice.name,
+                    senderLabel: SENDER_LABEL,
+                    body: owner.body,
+                });
+            }
+        }
+    }
     for (const notice of notices) {
         await notifyPlanetDestroyed(notice);
     }

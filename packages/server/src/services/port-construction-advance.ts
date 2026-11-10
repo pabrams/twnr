@@ -26,6 +26,9 @@ import { getPlayerName } from '../db/queries/player.js';
 import type { Queryable } from '../db/types.js';
 import { resolveOwner, type OwnerRef } from './owner.js';
 import { recordGameEvent } from './game-events.js';
+import { Events } from '@twnr/shared';
+import { onlinePlayers } from '../state/players.js';
+import { sendEnvelope } from '../state/messaging.js';
 
 const SENDER_LABEL = 'StarPort Construction';
 const KIND_ADVANCED = 'port_advanced';
@@ -138,7 +141,7 @@ export async function runAdvancePortConstructions(): Promise<number> {
     const due = await listConstructionsDueForAdvance();
     let acted = 0;
     for (const row of due) {
-        await withTransaction(async (client) => {
+        const sent = await withTransaction(async (client) => {
             const drain = dailyDrainFor(row.port_class as PortClass);
             const drainReq: DrainReq = {
                 ore: drain.ore,
@@ -147,6 +150,7 @@ export async function runAdvancePortConstructions(): Promise<number> {
             };
             const drained = await tryDrainFromPlanets(row.sector_id, drainReq, client);
             const recipients = await resolveRecipients(row, client);
+            const owner = await resolvePortOwner(row, client);
 
             if (drained === null) {
                 await recordConstructionAdvanceAttempt(row.sector_id, false, client);
@@ -157,8 +161,19 @@ export async function runAdvancePortConstructions(): Promise<number> {
                     `Fuel Ore, ${drainReq.org} Organics, and ${drainReq.equ} Equipment ` +
                     `for today's progress. Build remains at day ${row.days_completed}/${cost.days}.`;
                 await mailAll(recipients, KIND_HALTED, body, client);
-                acted++;
-                return;
+                await recordGameEvent(
+                    row.universe_id,
+                    {
+                        kind: 'port_construction_halted',
+                        portName: row.port_name,
+                        sectorNumber: row.sector_number,
+                        day: row.days_completed,
+                        daysRequired: row.days_required,
+                        owner,
+                    },
+                    client,
+                );
+                return { recipients, body };
             }
 
             await recordConstructionAdvanceAttempt(row.sector_id, true, client);
@@ -170,16 +185,39 @@ export async function runAdvancePortConstructions(): Promise<number> {
                     `Your StarPort "${row.port_name}" is complete at sector ${row.sector_number}. ` +
                     `It's now open for business.`;
                 await mailAll(recipients, KIND_COMPLETED, body, client);
-            } else {
-                const body =
-                    `Construction of "${row.port_name}" at sector ${row.sector_number} ` +
-                    `advanced — day ${newDaysCompleted}/${row.days_required}. ` +
-                    `Consumed ${drainReq.ore} Fuel Ore, ${drainReq.org} Organics, ` +
-                    `${drainReq.equ} Equipment from a planet in the sector.`;
-                await mailAll(recipients, KIND_ADVANCED, body, client);
+                return { recipients, body };
             }
-            acted++;
+
+            const body =
+                `Construction of "${row.port_name}" at sector ${row.sector_number} ` +
+                `advanced — day ${newDaysCompleted}/${row.days_required}. ` +
+                `Consumed ${drainReq.ore} Fuel Ore, ${drainReq.org} Organics, ` +
+                `${drainReq.equ} Equipment from a planet in the sector.`;
+            await mailAll(recipients, KIND_ADVANCED, body, client);
+            await recordGameEvent(
+                row.universe_id,
+                {
+                    kind: 'port_construction_advanced',
+                    portName: row.port_name,
+                    sectorNumber: row.sector_number,
+                    day: newDaysCompleted,
+                    daysRequired: row.days_required,
+                    owner,
+                },
+                client,
+            );
+            return { recipients, body };
         });
+        acted++;
+        for (const rid of sent.recipients) {
+            if (onlinePlayers[rid]) {
+                sendEnvelope(rid, {
+                    type: Events.Notice.name,
+                    senderLabel: SENDER_LABEL,
+                    body: sent.body,
+                });
+            }
+        }
     }
     return acted;
 }

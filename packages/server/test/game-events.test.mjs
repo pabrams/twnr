@@ -421,3 +421,72 @@ async function playerName(playerId) {
   const res = await pool.query('SELECT name FROM players WHERE id = $1', [playerId]);
   return res.rows[0].name;
 }
+
+describe('Game events — port construction progress', () => {
+  async function portlessSector(withoutPlanets = false) {
+    const res = await pool.query(
+      `SELECT s.sector_number, s.id FROM sectors s
+       LEFT JOIN ports p ON p.sector_id = s.id
+       LEFT JOIN port_construction pc ON pc.sector_id = s.id
+       WHERE s.universe_id = $1 AND s.sector_number > 1 AND p.id IS NULL AND pc.sector_id IS NULL
+         AND ($2 = FALSE OR NOT EXISTS (SELECT 1 FROM planets pl WHERE pl.sector_id = s.id))
+       ORDER BY s.sector_number DESC LIMIT 1`,
+      [UNIVERSE_ID, withoutPlanets],
+    );
+    return res.rows[0];
+  }
+
+  it('records news for an advanced day and mails the builder', async () => {
+    const { runAdvancePortConstructions } = await import('../dist/services/port-construction-advance.js');
+    const { sector_number: sector, id: sectorId } = await portlessSector();
+    const builder = await createPlayer(`ge_adv_${Date.now()}`, sector);
+    const planetId = await insertPlanet(sector, `AdvSupply_${Date.now()}`, builder.id);
+    await pool.query('UPDATE planets SET fuel = 100000, organics = 100000, equipment = 100000 WHERE id = $1', [planetId]);
+    const portName = `AdvPort ${Date.now()}`;
+    await pool.query(
+      `INSERT INTO port_construction (sector_id, builder_player_id, owner_player_id, port_class, port_name,
+                                      days_required, days_completed, last_advance_attempt_at)
+       VALUES ($1, $2, $2, 1, $3, 5, 0, NOW() - INTERVAL '2 days')`,
+      [sectorId, builder.id, portName],
+    );
+    try {
+      await runAdvancePortConstructions();
+      const events = await eventsOfKind('port_construction_advanced', (p) => p.portName === portName);
+      assert.equal(events.length, 1);
+      assert.equal(events[0].payload.day, 1);
+      assert.equal(events[0].payload.daysRequired, 5);
+      const mail = await pool.query(
+        `SELECT body FROM messages WHERE recipient_player_id = $1 AND kind = 'port_advanced'`,
+        [builder.id],
+      );
+      assert.equal(mail.rows.length, 1);
+    } finally {
+      await pool.query('DELETE FROM port_construction WHERE sector_id = $1', [sectorId]);
+    }
+  });
+
+  it('records news when construction stalls for lack of materials', async () => {
+    const { runAdvancePortConstructions } = await import('../dist/services/port-construction-advance.js');
+    const { sector_number: sector, id: sectorId } = await portlessSector(true);
+    const builder = await createPlayer(`ge_halt_${Date.now()}`, sector);
+    const portName = `HaltPort ${Date.now()}`;
+    await pool.query(
+      `INSERT INTO port_construction (sector_id, builder_player_id, owner_player_id, port_class, port_name,
+                                      days_required, days_completed, last_advance_attempt_at)
+       VALUES ($1, $2, $2, 1, $3, 5, 0, NOW() - INTERVAL '2 days')`,
+      [sectorId, builder.id, portName],
+    );
+    try {
+      await runAdvancePortConstructions();
+      const events = await eventsOfKind('port_construction_halted', (p) => p.portName === portName);
+      assert.equal(events.length, 1);
+      const mail = await pool.query(
+        `SELECT body FROM messages WHERE recipient_player_id = $1 AND kind = 'port_halted'`,
+        [builder.id],
+      );
+      assert.equal(mail.rows.length, 1);
+    } finally {
+      await pool.query('DELETE FROM port_construction WHERE sector_id = $1', [sectorId]);
+    }
+  });
+});
