@@ -84,6 +84,13 @@ function computerCommandsWithBack(backLabel: string): MenuCommandEntry[] {
             sortOrder: 70,
         },
         {
+            command: 'jumpPreference',
+            keyPattern: 'u',
+            label: 'Jump preference',
+            targetMenu: null,
+            sortOrder: 71,
+        },
+        {
             command: 'listPlanets',
             keyPattern: 'y',
             label: 'List planets',

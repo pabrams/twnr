@@ -194,6 +194,17 @@ export const HyperspaceJump = defineCommand('hyperspaceJump', {
     }),
 });
 
+export const SetJumpPreference = defineCommand('setJumpPreference', {
+    request: {
+        enabled: Bool,
+    },
+    reply: outcomes({
+        ok: {
+            enabled: Bool,
+        },
+    }),
+});
+
 // Dimensions and center are floats in world units, not sector ints.
 export const Neighborhood = defineCommand('neighborhood', {
     request: {

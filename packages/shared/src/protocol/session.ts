@@ -19,6 +19,7 @@ export const Welcome = defineEvent('welcome', {
     coloredShipName: StrOrNull,
     starbaseSector: IntOrNull,
     location: MenuNameSchema,
+    jumpPrompt: Bool,
     isGuest: Bool,
     isAdmin: Bool,
     clanId: IntOrNull,

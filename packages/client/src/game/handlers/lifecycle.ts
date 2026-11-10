@@ -30,6 +30,7 @@ export const welcome: EventHandler<'Welcome', LifecycleContext> = async (ctx, ms
     ctx.player.isAdmin = msg.isAdmin;
     ctx.player.isGuest = !!msg.isGuest;
     ctx.player.clanId = msg.clanId ?? null;
+    ctx.player.jumpPrompt = msg.jumpPrompt;
     ctx.world.mode = msg.location;
     if (msg.isAdmin) ctx.minimap.handle?.setAdminMode(true);
     ctx.io.term.writeln(render(NOTIFY.welcome, { name: msg.name }));

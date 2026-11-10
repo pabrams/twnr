@@ -64,6 +64,7 @@ export interface PlayerState {
     isAdmin: boolean;
     isGuest: boolean;
     clanId: number | null;
+    jumpPrompt: boolean;
 }
 
 export interface WorldState {

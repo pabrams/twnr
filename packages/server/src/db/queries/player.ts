@@ -226,6 +226,7 @@ export type PlayerConnectRow = {
     ship_display_name: string | null;
     clan_id: number | null;
     in_drone_encounter: boolean;
+    jump_prompt: boolean;
 };
 
 export async function getPlayerConnectInfo(
@@ -237,7 +238,7 @@ export async function getPlayerConnectInfo(
         `SELECT p.id, p.name, p.current_sector_id, p.ship_id, s.sector_number,
                 st.slug AS ship_type_slug, st.display_name AS ship_display_name,
                 sh.name AS ship_name,
-                p.clan_id, p.in_drone_encounter
+                p.clan_id, p.in_drone_encounter, p.jump_prompt
          FROM players p
          LEFT JOIN sectors s ON p.current_sector_id = s.id
          LEFT JOIN ships sh ON p.ship_id = sh.id
@@ -579,4 +580,12 @@ export async function getRespawnInfo(
         [playerId],
     );
     return res.rows[0];
+}
+
+export async function setJumpPreference(
+    playerId: number,
+    enabled: boolean,
+    db: Queryable = pool,
+): Promise<void> {
+    await db.query('UPDATE players SET jump_prompt = $2 WHERE id = $1', [playerId, enabled]);
 }

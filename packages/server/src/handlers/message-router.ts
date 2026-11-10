@@ -13,6 +13,7 @@ import {
     serveSectorDisplay,
     serveWarpsOut,
     serveShortestPath,
+    serveSetJumpPreference,
 } from './movement.js';
 import {
     servePortInfo,
@@ -177,6 +178,7 @@ const handlers: HandlerMap = {
     BuyShipNew: serveBuyShipNew,
     ListDeployedDrones: serveListDeployedDrones,
     HyperspaceJump: serveHyperspaceJump,
+    SetJumpPreference: serveSetJumpPreference,
     VisitedSectors: serveVisitedSectors,
     DeployMineInfo: serveDeployMineInfo,
     DeployMine: serveDeployMine,

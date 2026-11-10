@@ -8,8 +8,17 @@ import { getWarpRefs, resolveSectorId } from '../services/sector-lookup.js';
 import { buildSectorDisplayData } from '../services/sector-display.js';
 import { arriveInSector } from '../services/arrival.js';
 import { notifyTurnChange } from '../services/notify.js';
-import { moveToSector, markSectorVisited, getPreviousSectorNumber } from '../db/queries/player.js';
-import { getShipTurnsPerWarp, moveShipToSector } from '../db/queries/ship.js';
+import {
+    moveToSector,
+    markSectorVisited,
+    getPreviousSectorNumber,
+    setJumpPreference,
+} from '../db/queries/player.js';
+import {
+    getShipTurnsPerWarp,
+    getShipHyperspaceInfo,
+    moveShipToSector,
+} from '../db/queries/ship.js';
 import {
     getSectorDbId,
     findSectorsByNumbers,
@@ -248,4 +257,22 @@ export async function serveShortestPath(
     }
 
     return commandRefusal('noPath');
+}
+
+export async function serveSetJumpPreference(
+    playerId: number,
+    data: CommandRequest<'SetJumpPreference'>,
+): Promise<CommandResult<'SetJumpPreference'>> {
+    requireOnlinePlayer(playerId);
+
+    if (data.enabled) {
+        const shipRow = await getShipHyperspaceInfo(playerId);
+        if (!shipRow) return commandRefusal('noShip');
+        if (!shipRow.has_hyperspace_1 && !shipRow.has_hyperspace_2) {
+            return commandRefusal('noHyperspaceDrive');
+        }
+    }
+
+    await setJumpPreference(playerId, data.enabled);
+    return { outcome: 'ok', enabled: data.enabled };
 }

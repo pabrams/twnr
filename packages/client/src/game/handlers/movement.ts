@@ -2,7 +2,7 @@ import { Menu, Commands, command } from '@twnr/shared';
 import type { TowedAlong, EncounterArrivalData } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { NOTIFY, EVENT, SECTOR } from '../messages/index.js';
+import { NOTIFY, EVENT, SECTOR, COMPUTER } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
 import { showDroneEncounter, type DisplayCombatCtx } from '../display-combat.js';
@@ -12,7 +12,7 @@ import { refreshMinimap, type RefreshMinimapCtx } from './utils.js';
 
 type MovementContext = Pick<
     GameContext,
-    'autopilot' | 'encounter' | 'input' | 'io' | 'minimap' | 'world'
+    'autopilot' | 'encounter' | 'input' | 'io' | 'minimap' | 'player' | 'world'
 > &
     DisplayCtx &
     DisplayPortCtx &
@@ -80,6 +80,10 @@ export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
             break;
         }
         case 'nonAdjacent':
+            if (ctx.player.jumpPrompt) {
+                void promptHyperspaceChoice(ctx, msg.sector);
+                break;
+            }
             ctx.io.sendMsg(
                 command(Commands.ShortestPath, { from: ctx.world.currentSector, to: msg.sector }),
             );
@@ -138,6 +142,17 @@ function openEncounterMenu(ctx: EncounterArrivalCtx): void {
         title: 'Drone encounter',
         buttons,
     });
+}
+
+async function promptHyperspaceChoice(ctx: MovementContext, sector: number): Promise<void> {
+    const jump = await askConfirm(ctx, render(SECTOR.hyperspaceJumpConfirm), {
+        defaultValue: false,
+    });
+    if (jump) {
+        ctx.io.sendMsg(command(Commands.HyperspaceJump, { targetSector: sector }));
+        return;
+    }
+    ctx.io.sendMsg(command(Commands.ShortestPath, { from: ctx.world.currentSector, to: sector }));
 }
 
 async function promptAutopilot(
@@ -214,4 +229,11 @@ export const previousSector: ReplyHandler<'MoveToPrevious', MovementContext> = (
     } else {
         ctx.io.sendMsg(command(Commands.Move, { sector: msg.sector }));
     }
+};
+
+export const setJumpPreference: ReplyHandler<'SetJumpPreference', MovementContext> = (ctx, msg) => {
+    ctx.player.jumpPrompt = msg.enabled;
+    ctx.io.term.writeln(
+        render(msg.enabled ? COMPUTER.jumpPreferenceOn : COMPUTER.jumpPreferenceOff),
+    );
 };

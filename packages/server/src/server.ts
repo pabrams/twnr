@@ -238,6 +238,7 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
             coloredShipName: playerRow.ship_display_name ?? null,
             starbaseSector,
             location: welcomeLocation,
+            jumpPrompt: playerRow.jump_prompt,
             isGuest: guestFlag,
             isAdmin,
             clanId: playerRow.clan_id ?? null,

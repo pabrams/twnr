@@ -69,6 +69,8 @@ export const SECTOR = makeDomain('SECTOR', {
     autopilotPathSeparator: ' [g]>[/g] ',
     autopilotConfirm:
         '\r\n[mg]Engage the autopilot?[/mg] [mg]([/mg][by]Y[/by]/[by]N[/by][mg]) [Y][/mg] ',
+    hyperspaceJumpConfirm:
+        '\r\n[mg]Make a hyperspace jump?[/mg] [mg]([/mg][by]Y[/by]/[by]N[/by][mg]) [N][/mg] ',
 
     beaconBanner: '[g:b]<Release Beacon>[/g:b]',
     beaconLaunchPrompt:

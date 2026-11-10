@@ -44,6 +44,7 @@ export const COMMAND = makeDomain('COMMAND', {
     attackSectorDrones: '[bg:b]<Attack>[/bg:b]',
     surrenderToDrones: '[bg:b]<Surrender>[/bg:b]',
     selfDestruct: '[bg:b]<Self-Destruct>[/bg:b]',
+    jumpPreference: '[bg:b]<Jump Preference>[/bg:b]',
     retreatFromDrones: '[bg:b]<Retreat>[/bg:b]',
     destroyPlanet: '[bg:b]<Destroy Planet>[/bg:b]',
     dockStarbase: '[bg:b]<Enter Starbase>[/bg:b]',

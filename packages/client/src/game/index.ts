@@ -131,6 +131,7 @@ export function startGame(universeId: number, termDiv: HTMLElement, onDisconnect
             isAdmin: false,
             isGuest: false,
             clanId: null,
+            jumpPrompt: false,
         },
         world: {
             mode: Menu.Sector,

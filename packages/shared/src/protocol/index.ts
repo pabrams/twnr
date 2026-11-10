@@ -91,6 +91,7 @@ export const Commands = {
     WarpsOut: movement.WarpsOut,
     ShortestPath: movement.ShortestPath,
     HyperspaceJump: movement.HyperspaceJump,
+    SetJumpPreference: movement.SetJumpPreference,
     Neighborhood: movement.Neighborhood,
     VisitedSectors: movement.VisitedSectors,
     DensityScan: movement.DensityScan,

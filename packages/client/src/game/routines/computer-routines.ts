@@ -98,6 +98,11 @@ registerRoutine('hyperspaceJump', async (ctx) => {
     ctx.io.sendMsg(command(Commands.HyperspaceJump, { targetSector: sector }));
 });
 
+registerRoutine('jumpPreference', (ctx) => {
+    echoCommand(ctx, 'jumpPreference');
+    ctx.io.sendMsg(command(Commands.SetJumpPreference, { enabled: !ctx.player.jumpPrompt }));
+});
+
 registerRoutine('listPlanets', (ctx) => {
     echoCommand(ctx, 'listPlanets');
     ctx.io.sendMsg(command(Commands.ListPlanets, {}));

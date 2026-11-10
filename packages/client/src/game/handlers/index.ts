@@ -65,6 +65,7 @@ const handlers: HandlerMap = {
     [Commands.Move.reply.name]: movement.move,
     [Commands.ShortestPath.reply.name]: movement.shortestPath,
     [Commands.HyperspaceJump.reply.name]: movement.hyperspaceJump,
+    [Commands.SetJumpPreference.reply.name]: movement.setJumpPreference,
     [Commands.MoveToPrevious.reply.name]: movement.previousSector,
 
     [Commands.Undock.reply.name]: port.undock,

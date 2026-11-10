@@ -91,6 +91,9 @@ export const COMPUTER = makeDomain('COMPUTER', {
 
     mineScanBanner: '[bc]<Mine Scanning>[/bc]',
     hyperspaceTargetPrompt: '[mg]Hyperspace jump target sector? (Q to cancel)[/mg] ',
+    jumpPreferenceOn:
+        '\r\n[g]Jump preference is now [bg]ON[/bg]: non-adjacent warps will offer a hyperspace jump.[/g]',
+    jumpPreferenceOff: '\r\n[g]Jump preference is now [br]OFF[/br].[/g]',
     mineScanPrompt:
         ' Scan which mine type, [mg]<[/mg][by]P[/by][mg]>[/mg] Proximity or [mg]<[/mg][by]L[/by][mg]>[/mg] Limpet ? :',
 });
