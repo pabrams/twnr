@@ -1,3 +1,4 @@
+import type { WebSocket } from 'ws';
 import { type EventPayload, Events } from '@twnr/shared';
 import { onlinePlayers } from '../state/players.js';
 import { sendEnvelope, broadcastTo } from '../state/messaging.js';
@@ -19,6 +20,19 @@ export type PlanetDestructionNotice = {
     /** The destroyer, who already gets a result of their own. */
     excludePlayerId: number | null;
 };
+
+function allOnlineClientsInSector(
+    universeId: number,
+    sectorNumber: number,
+    excludePlayerId: number | null,
+): Set<WebSocket> {
+    const clients = new Set<WebSocket>();
+    for (const [idStr, p] of Object.entries(onlinePlayers)) {
+        if (Number(idStr) === excludePlayerId) continue;
+        if (p.universeId === universeId && p.sector === sectorNumber) clients.add(p.ws);
+    }
+    return clients;
+}
 
 /** Call after the deleting transaction commits. */
 export async function notifyPlanetDestroyed(notice: PlanetDestructionNotice): Promise<void> {
@@ -52,11 +66,21 @@ export async function notifyPlanetDestroyed(notice: PlanetDestructionNotice): Pr
         }
     }
 
-    const bystanders = await sectorObserverClients(
-        notice.universeId,
-        notice.sectorNumber,
-        notice.excludePlayerId ?? -1,
-    );
+    // A collision is sector-shaking news: even docked players and players on
+    // other planets in the sector see it live. Other causes keep the usual
+    // observer rules.
+    const bystanders =
+        notice.cause === 'collision'
+            ? allOnlineClientsInSector(
+                  notice.universeId,
+                  notice.sectorNumber,
+                  notice.excludePlayerId,
+              )
+            : await sectorObserverClients(
+                  notice.universeId,
+                  notice.sectorNumber,
+                  notice.excludePlayerId ?? -1,
+              );
     for (const occupantId of occupants) {
         const ws = onlinePlayers[occupantId]?.ws;
         if (ws) bystanders.delete(ws);
