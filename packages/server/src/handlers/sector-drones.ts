@@ -1,11 +1,13 @@
 import { Events } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
 import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
-import { sendEnvelope, closeDestroyedSession } from '../state/messaging.js';
+import { sendEnvelope } from '../state/messaging.js';
 import { broadcastPlayerMoved, broadcastToSectorObservers } from '../services/sector-activity.js';
 import { getSectorDrones, resolveSectorId } from '../services/sector-lookup.js';
-import { buildSectorDisplayData } from '../services/sector-display.js';
 import { isInEncounter, leaveEncounter } from '../services/encounter.js';
+import { arriveInSector } from '../services/arrival.js';
+import { notifyTurnChange } from '../services/notify.js';
+import { deductTurns, fetchMoveTurnContext } from '../turn-logic.js';
 import { hasEnemyDronesInSector } from '../db/queries/drones.js';
 
 import {
@@ -31,7 +33,6 @@ import {
     deleteSectorDrones,
     getDeployedDronesByOwner,
 } from '../db/queries/drones.js';
-import { resolveMinesOnEntry } from '../services/mine-encounter.js';
 import { refreshSectorObservation } from '../services/sector-observations.js';
 import { getPlayerClanId, getClanMembers, getClanTotalReputation } from '../db/queries/clan.js';
 import { pvfigsAttackerDeltas, pvfigsMatchup } from '../services/combat-rewards.js';
@@ -389,6 +390,15 @@ export async function serveRetreatFromDrones(
     const universeId = player.universeId;
     const currentSector = player.sector;
 
+    const turnCtx = await fetchMoveTurnContext(playerId, universeId);
+    if (!turnCtx || !turnCtx.shipId) {
+        return commandRefusal('noShip');
+    }
+    const turnResult = await deductTurns(playerId, turnCtx.turnsPerWarp, turnCtx);
+    if (!turnResult.allowed) {
+        return commandRefusal('insufficientTurns');
+    }
+
     leaveEncounter(playerId);
     const retreatSectorId = await resolveSectorId(retreatSector, universeId);
     player.sector = retreatSector;
@@ -400,11 +410,26 @@ export async function serveRetreatFromDrones(
 
     void broadcastPlayerMoved(playerId, currentSector, retreatSector);
 
-    const mineOutcome = await resolveMinesOnEntry(playerId);
-    if (mineOutcome.destroyed) {
-        closeDestroyedSession(playerId, 'Ship destroyed');
+    const arrival = await arriveInSector(playerId);
+    if (arrival.kind === 'destroyed') {
         return { outcome: 'destroyed', reason: 'Destroyed by proximity mine' };
     }
 
-    return { outcome: 'ok', ...(await buildSectorDisplayData(playerId, retreatSector)) };
+    if (turnResult.turnsUsed) {
+        notifyTurnChange(playerId, turnResult.turnsUsed, 'warping');
+    }
+
+    if (arrival.kind === 'encounter') {
+        return {
+            outcome: 'encounter',
+            ...arrival.sectorData,
+            ownerId: arrival.ownerId,
+            ownerName: arrival.ownerName,
+            shipDrones: arrival.shipDrones,
+            retreatSector: currentSector,
+            turnsUsed: turnResult.turnsUsed,
+        };
+    }
+
+    return { outcome: 'ok', ...arrival.sectorData, turnsUsed: turnResult.turnsUsed };
 }

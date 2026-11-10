@@ -14,6 +14,7 @@ import {
     StrOrNull,
     OwnershipInfoSchema,
     SectorDisplayDataSchema,
+    EncounterArrivalSchema,
     PositiveInt,
     Id,
     SectorNumber,
@@ -169,7 +170,12 @@ export const AttackSectorDrones = defineCommand('attackSectorDrones', {
 export const RetreatFromDrones = defineCommand('retreatFromDrones', {
     request: {},
     reply: outcomes({
-        ok: SectorDisplayDataSchema,
+        ok: SectorDisplayDataSchema.extend({
+            turnsUsed: Num.optional(),
+        }),
+        encounter: EncounterArrivalSchema.extend({
+            turnsUsed: Num.optional(),
+        }),
         destroyed: { reason: Str },
     }),
 });

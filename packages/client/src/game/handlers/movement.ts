@@ -1,5 +1,5 @@
 import { Menu, Commands, command } from '@twnr/shared';
-import type { TowedAlong } from '@twnr/shared';
+import type { TowedAlong, EncounterArrivalData } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import { NOTIFY, EVENT, SECTOR } from '../messages/index.js';
@@ -19,10 +19,38 @@ type MovementContext = Pick<
     DisplayCombatCtx &
     RefreshMinimapCtx;
 
-function renderTowedAlong(ctx: MovementContext, towed: TowedAlong | undefined): void {
+function renderTowedAlong(ctx: EncounterArrivalCtx, towed: TowedAlong | undefined): void {
     if (!towed) return;
     const tpl = towed.kind === 'manned' ? EVENT.towedAlongManned : EVENT.towedAlongUnmanned;
     ctx.io.term.writeln(render(tpl, { name: towed.name }));
+}
+
+type EncounterArrivalCtx = Pick<
+    GameContext,
+    'autopilot' | 'encounter' | 'io' | 'minimap' | 'world'
+> &
+    DisplayCtx &
+    DisplayCombatCtx &
+    RefreshMinimapCtx;
+
+/** Renders arrival in a hostile-drone sector: sector display, then the encounter menu. */
+export function showEncounterArrival(
+    ctx: EncounterArrivalCtx,
+    msg: EncounterArrivalData & { towedAlong?: TowedAlong; freedFromTow?: true },
+): void {
+    ctx.world.mode = Menu.DroneEncounter;
+    ctx.world.sectorPlayers = msg.players;
+    ctx.encounter.ownerName = msg.ownerName;
+    showSectorDisplay(ctx, msg);
+    renderTowedAlong(ctx, msg.towedAlong);
+    if (msg.freedFromTow) ctx.io.term.writeln(render(EVENT.towFreedFromTow));
+    refreshMinimap(ctx);
+    if (ctx.autopilot.path.length > 0) {
+        ctx.autopilot.paused = true;
+        ctx.io.term.writeln(render(EVENT.autopilotDisengaged));
+    }
+    showDroneEncounter(ctx, msg.sectorDrones?.quantity ?? 0, msg.ownerName, msg.shipDrones);
+    openEncounterMenu(ctx);
 }
 
 export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
@@ -48,20 +76,7 @@ export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
             break;
         }
         case 'encounter': {
-            ctx.world.mode = Menu.DroneEncounter;
-            ctx.world.sectorPlayers = msg.players;
-            ctx.encounter.ownerName = msg.ownerName;
-            showSectorDisplay(ctx, msg);
-            renderTowedAlong(ctx, msg.towedAlong);
-            if (msg.freedFromTow) ctx.io.term.writeln(render(EVENT.towFreedFromTow));
-            refreshMinimap(ctx);
-            if (ctx.autopilot.path.length > 0) {
-                ctx.autopilot.paused = true;
-                ctx.io.term.writeln(render(EVENT.autopilotDisengaged));
-            }
-            const droneQty = msg.sectorDrones?.quantity ?? 0;
-            showDroneEncounter(ctx, droneQty, msg.ownerName, msg.shipDrones);
-            openEncounterMenu(ctx);
+            showEncounterArrival(ctx, msg);
             break;
         }
         case 'nonAdjacent':
@@ -111,7 +126,7 @@ export const shortestPath: ReplyHandler<'ShortestPath', MovementContext> = (ctx,
     return promptAutopilot(ctx, msg);
 };
 
-function openEncounterMenu(ctx: MovementContext): void {
+function openEncounterMenu(ctx: EncounterArrivalCtx): void {
     const menu = ctx.catalogs.menus.get(Menu.DroneEncounter);
     if (!menu) return;
     const buttons = menu.commands
@@ -170,6 +185,17 @@ async function promptAutopilot(
 export const hyperspaceJump: ReplyHandler<'HyperspaceJump', MovementContext> = (ctx, msg) => {
     if (msg.outcome === 'destroyed') {
         ctx.io.term.writeln(render(EVENT.shipDestroyed, { reason: msg.reason }));
+        return;
+    }
+    if (msg.outcome === 'encounter') {
+        ctx.io.term.writeln(
+            render(EVENT.hyperspaceJump, {
+                sector: msg.sector,
+                fuel: msg.fuelUsed,
+                turns: msg.turnsUsed,
+            }),
+        );
+        showEncounterArrival(ctx, msg);
         return;
     }
     ctx.io.term.writeln(

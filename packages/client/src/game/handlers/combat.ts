@@ -2,8 +2,9 @@ import { Menu, Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import { EVENT, NOTIFY } from '../messages/index.js';
-import { type DisplayCtx } from '../display.js';
+import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { showDroneEncounter, type DisplayCombatCtx } from '../display-combat.js';
+import { showEncounterArrival } from './movement.js';
 import { refreshMinimap, renderAttributeChange, type RefreshMinimapCtx } from './utils.js';
 import type { ReplyHandler, EventHandler } from './index.js';
 
@@ -93,6 +94,13 @@ export const retreatFromDrones: ReplyHandler<'RetreatFromDrones', CombatContext>
         return;
     }
     ctx.io.term.writeln(render(EVENT.retreated, { sector: msg.sector }));
+    if (msg.outcome === 'encounter') {
+        showEncounterArrival(ctx, msg);
+        return;
+    }
+    ctx.world.sectorPlayers = msg.players;
+    showSectorDisplay(ctx, msg);
+    refreshMinimap(ctx);
 };
 
 export const weaponsPoweringUp: EventHandler<'WeaponsPoweringUp', CombatContext> = (ctx, msg) => {

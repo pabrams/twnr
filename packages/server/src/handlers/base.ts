@@ -5,7 +5,7 @@ import {
     Events,
 } from '@twnr/shared';
 import { requireOnlinePlayer } from '../state/players.js';
-import { broadcastTo, closeDestroyedSession } from '../state/messaging.js';
+import { broadcastTo } from '../state/messaging.js';
 import { sectorObserverClients } from '../services/sector-activity.js';
 
 import {
@@ -37,7 +37,7 @@ import { resolveSectorId } from '../services/sector-lookup.js';
 import { moveShipToSector } from '../db/queries/ship.js';
 import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
-import { resolveMinesOnEntry } from '../services/mine-encounter.js';
+import { arriveInSector } from '../services/arrival.js';
 import { getCurrentPlanetBase } from '../services/planet-base-construction.js';
 import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
@@ -438,6 +438,7 @@ export async function serveBwarpBeam(
             return { hops, fuelCost, turnsUsed: turnResult.turnsUsed, targetSectorId };
         },
         async (result) => {
+            const fromSector = player.sector;
             player.sector = targetSector;
             player.sectorId = result.targetSectorId;
             broadcastTo(
@@ -450,13 +451,25 @@ export async function serveBwarpBeam(
                 },
                 await sectorObserverClients(player.universeId, targetSector, playerId),
             );
+            const arrival = await arriveInSector(playerId);
+            if (arrival.kind === 'destroyed') {
+                return { outcome: 'destroyed' as const, reason: 'Destroyed by proximity mine' };
+            }
             if (result.turnsUsed) {
                 notifyTurnChange(playerId, result.turnsUsed, 'planetary transporter');
             }
-            const mineOutcome = await resolveMinesOnEntry(playerId);
-            if (mineOutcome.destroyed) {
-                closeDestroyedSession(playerId, 'Ship destroyed');
-                return { outcome: 'destroyed' as const, reason: 'Destroyed by proximity mine' };
+            if (arrival.kind === 'encounter') {
+                return {
+                    outcome: 'encounter' as const,
+                    ...arrival.sectorData,
+                    ownerId: arrival.ownerId,
+                    ownerName: arrival.ownerName,
+                    shipDrones: arrival.shipDrones,
+                    retreatSector: fromSector,
+                    hops: result.hops,
+                    fuelUsed: result.fuelCost,
+                    turnsUsed: result.turnsUsed,
+                };
             }
             return {
                 outcome: 'beamed' as const,

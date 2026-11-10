@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTestUser, createTestPlayer, connectWS, closeWS, wsRequest } from './helpers.mjs';
+import { createTestUser, createTestPlayer, connectWS, closeWS, wsRequest, waitForMsg } from './helpers.mjs';
 import { ensureServer, createPool } from './global-setup.mjs';
 import { Commands, Events } from '@twnr/shared';
 
@@ -165,6 +165,141 @@ describe('Drone encounters', () => {
       assert.equal(res.reason, 'inEncounter');
     } finally {
       if (target) await clearDrones(target);
+      await closeWS(ws);
+    }
+  });
+});
+
+describe('Arrival pipeline', () => {
+  async function placeProximityMines(sectorNumber, ownerPlayerId, quantity) {
+    await pool.query(
+      `INSERT INTO sector_mines (sector_id, mine_type, quantity, owner_player_id, owner_clan_id)
+       VALUES ($1, 'proximity', $2, $3, NULL)
+       ON CONFLICT (sector_id, mine_type)
+       DO UPDATE SET quantity = EXCLUDED.quantity, owner_player_id = EXCLUDED.owner_player_id, owner_clan_id = NULL`,
+      [await sectorDbId(sectorNumber), quantity, ownerPlayerId],
+    );
+  }
+
+  async function turnsOf(playerId) {
+    const res = await pool.query('SELECT turns FROM players WHERE id = $1', [playerId]);
+    return res.rows[0].turns;
+  }
+
+  it('retreating into hostile drones charges turns, re-enters an encounter and alerts the owner', async () => {
+    const p = await createPlayer(`arr_pp_${Date.now()}`, 1, 10);
+    const enemy = await createPlayer(`arr_en_${Date.now()}`, 3);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    const { ws: wsE, ready: readyE } = await connectWS({ token: enemy.token, universeId: UNIVERSE_ID });
+    await ready;
+    await readyE;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+
+      const intrusionOnMove = waitForMsg(wsE, Events.SectorDronesReported.name);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+      assert.equal((await intrusionOnMove).sector, target);
+
+      await placeDrones(1, { playerId: enemy.id }, 4);
+      const before = await turnsOf(p.id);
+      const intrusionOnRetreat = waitForMsg(wsE, Events.SectorDronesReported.name);
+      const retreat = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
+      assert.equal(retreat.outcome, 'encounter');
+      assert.equal(retreat.sector, 1);
+      assert.equal(retreat.retreatSector, target);
+      assert.ok(retreat.turnsUsed > 0, 'retreat must cost turns');
+      assert.equal(await turnsOf(p.id), before - retreat.turnsUsed);
+      const alert = await intrusionOnRetreat;
+      assert.equal(alert.event, 'intrusion');
+      assert.equal(alert.sector, 1);
+
+      const blocked = await wsRequest(ws, { type: Commands.DeployDronesInfo.name }, Commands.DeployDronesInfo.reply.name);
+      assert.equal(blocked.outcome, 'refused');
+      assert.equal(blocked.reason, 'inEncounter');
+
+      // Ping-pong is allowed: retreating again leads straight back into the first encounter.
+      const back = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
+      assert.equal(back.outcome, 'encounter');
+      assert.equal(back.sector, target);
+      assert.equal(back.retreatSector, 1);
+    } finally {
+      if (target) await clearDrones(target);
+      await clearDrones(1);
+      await closeWS(ws);
+      await closeWS(wsE);
+    }
+  });
+
+  it('retreating to a clear sector returns the sector display and the turn cost', async () => {
+    const p = await createPlayer(`arr_ok_${Date.now()}`, 1, 10);
+    const enemy = await createPlayer(`arr_ok_e_${Date.now()}`, 1);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    await ready;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      const retreat = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
+      assert.equal(retreat.outcome, 'ok');
+      assert.equal(retreat.sector, 1);
+      assert.ok(retreat.turnsUsed > 0);
+      assert.ok(Array.isArray(retreat.players));
+    } finally {
+      if (target) await clearDrones(target);
+      await closeWS(ws);
+    }
+  });
+
+  it('refuses a retreat the player cannot afford', async () => {
+    const p = await createPlayer(`arr_poor_${Date.now()}`, 1, 10);
+    const enemy = await createPlayer(`arr_poor_e_${Date.now()}`, 1);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    await ready;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      await pool.query('UPDATE players SET turns = 0 WHERE id = $1', [p.id]);
+      const retreat = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
+      assert.equal(retreat.outcome, 'refused');
+      assert.equal(retreat.reason, 'insufficientTurns');
+    } finally {
+      if (target) await clearDrones(target);
+      await closeWS(ws);
+    }
+  });
+
+  it('closes the session when mines in the retreat sector destroy the ship', async () => {
+    await pool.query('UPDATE universe_settings SET proximity_detonation_pct = 100 WHERE universe_id = $1', [UNIVERSE_ID]);
+    const p = await createPlayer(`arr_boom_${Date.now()}`, 1, 10);
+    const enemy = await createPlayer(`arr_boom_e_${Date.now()}`, 1);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    await ready;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      await placeProximityMines(1, enemy.id, 3);
+      const closed = new Promise((resolve) => ws.on('close', (code, reason) => resolve(reason.toString())));
+      const retreat = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
+      assert.equal(retreat.outcome, 'destroyed');
+      assert.match(await closed, /Ship destroyed/);
+    } finally {
+      await pool.query('UPDATE universe_settings SET proximity_detonation_pct = 50 WHERE universe_id = $1', [UNIVERSE_ID]);
+      if (target) await clearDrones(target);
+      await pool.query("DELETE FROM sector_mines WHERE sector_id = (SELECT id FROM sectors WHERE sector_number = 1 AND universe_id = $1)", [UNIVERSE_ID]);
       await closeWS(ws);
     }
   });

@@ -1,24 +1,22 @@
 import { Events } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
 import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
-import { sendEnvelope, closeDestroyedSession } from '../state/messaging.js';
+import { sendEnvelope } from '../state/messaging.js';
 import { broadcastPlayerMoved } from '../services/sector-activity.js';
 import { getGraph } from '../state/graph-cache.js';
 import { getWarpRefs, resolveSectorId } from '../services/sector-lookup.js';
 import { buildSectorDisplayData } from '../services/sector-display.js';
-import { isInEncounter, enterEncounter } from '../services/encounter.js';
+import { isInEncounter } from '../services/encounter.js';
+import { arriveInSector } from '../services/arrival.js';
 import { notifyTurnChange } from '../services/notify.js';
-import { refreshSectorObservation } from '../services/sector-observations.js';
 import { moveToSector, markSectorVisited, getPreviousSectorNumber } from '../db/queries/player.js';
-import { hasEnemyDronesInSector } from '../db/queries/drones.js';
-import { getShipDrones, getShipTurnsPerWarp, moveShipToSector } from '../db/queries/ship.js';
+import { getShipTurnsPerWarp, moveShipToSector } from '../db/queries/ship.js';
 import {
     getSectorDbId,
     findSectorsByNumbers,
     findVisitedSectorsInSet,
 } from '../db/queries/sector.js';
 import { deductTurns, fetchMoveTurnContext } from '../turn-logic.js';
-import { resolveMinesOnEntry } from '../services/mine-encounter.js';
 import {
     getTowState,
     moveTowedShip,
@@ -135,60 +133,22 @@ export async function serveMove(
         }
     }
 
-    const mineOutcome = await resolveMinesOnEntry(playerId);
-    await refreshSectorObservation(playerId, targetSectorId);
-    if (mineOutcome.destroyed) {
-        closeDestroyedSession(playerId, 'Ship destroyed');
+    const arrival = await arriveInSector(playerId);
+    if (arrival.kind === 'destroyed') {
         return { outcome: 'destroyed', reason: 'Destroyed by proximity mine' };
     }
 
-    const sectorData = await buildSectorDisplayData(playerId, targetSector);
+    if (turnResult.turnsUsed) {
+        notifyTurnChange(playerId, turnResult.turnsUsed, 'warping');
+    }
 
-    const facingHostileDrones =
-        sectorData.sectorDrones != null &&
-        (await hasEnemyDronesInSector(targetSector, universeId, playerId));
-    if (facingHostileDrones && sectorData.sectorDrones) {
-        enterEncounter(playerId);
-        const shipDrones = (await getShipDrones(playerId)) ?? 0;
-        const ownership = sectorData.sectorDrones.ownership;
-        const ownerName =
-            ownership.kind === 'player'
-                ? ownership.name
-                : ownership.kind === 'clan'
-                  ? `#${ownership.clanNumber} ${ownership.name}`
-                  : 'Rogue';
-
-        if (turnResult.turnsUsed) {
-            notifyTurnChange(playerId, turnResult.turnsUsed, 'warping');
-        }
-
-        const ownerId = sectorData.sectorDrones.ownerId;
-        if (ownerId != null) {
-            const owner = onlinePlayers[ownerId];
-            if (owner && owner.ws.readyState === 1) {
-                sendEnvelope(ownerId, {
-                    type: Events.SectorDronesReported.name,
-                    event: 'intrusion',
-                    sector: targetSector,
-                    dronesLost: 0,
-                    dronesRemaining: sectorData.sectorDrones.quantity,
-                    intruderName: player.name,
-                });
-            }
-            const { insertSystemMemo } = await import('../db/queries/message.js');
-            await insertSystemMemo(
-                ownerId,
-                'Deployed Drones',
-                'drones_intrusion',
-                `Report Sector ${targetSector}: ${player.name} entered sector.`,
-            );
-        }
+    if (arrival.kind === 'encounter') {
         return {
             outcome: 'encounter',
-            ...sectorData,
-            ownerId: sectorData.sectorDrones.ownerId,
-            ownerName,
-            shipDrones,
+            ...arrival.sectorData,
+            ownerId: arrival.ownerId,
+            ownerName: arrival.ownerName,
+            shipDrones: arrival.shipDrones,
             retreatSector: currentSector,
             turnsUsed: turnResult.turnsUsed,
             towedAlong,
@@ -196,12 +156,9 @@ export async function serveMove(
         };
     }
 
-    if (turnResult.turnsUsed) {
-        notifyTurnChange(playerId, turnResult.turnsUsed, 'warping');
-    }
     return {
         outcome: 'success',
-        ...sectorData,
+        ...arrival.sectorData,
         turnsUsed: turnResult.turnsUsed,
         towedAlong,
         ...(freedFromTow ? ({ freedFromTow: true } as const) : {}),

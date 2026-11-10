@@ -7,6 +7,7 @@ import { registerRoutine } from './types.js';
 import { askChar, askConfirm, askLineWithShortcuts, askNumber } from './prompts.js';
 import { request } from './io.js';
 import { fmt } from '../handlers/utils.js';
+import { showEncounterArrival } from '../handlers/movement.js';
 
 type Product3 = 'fuel' | 'organics' | 'equipment';
 const PRODUCT_BY_DIGIT: Record<string, Product3> = {
@@ -434,6 +435,18 @@ registerRoutine('baseTransporter', async (ctx) => {
         if (!beam) return;
         if (beam.outcome === 'destroyed') {
             term.writeln(render(EVENT.shipDestroyed, { reason: beam.reason }));
+            return;
+        }
+        if (beam.outcome === 'encounter') {
+            term.writeln(
+                render(PLANET.bwarpBeamedFlavor, {
+                    sector: beam.sector,
+                    hops: beam.hops,
+                    fuelUsed: fmt(beam.fuelUsed),
+                }),
+            );
+            ctx.world.currentSector = beam.sector;
+            showEncounterArrival(ctx, beam);
             return;
         }
         if (beam.outcome !== 'beamed') continue;

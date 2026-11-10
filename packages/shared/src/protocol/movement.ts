@@ -14,6 +14,7 @@ import {
     StrOrNull,
     SectorRefSchema,
     SectorDisplayDataSchema,
+    EncounterArrivalSchema,
     SectorNumber,
 } from './common.js';
 
@@ -118,11 +119,7 @@ export const Move = defineCommand('move', {
             towedAlong: TowedAlongSchema.optional(),
             freedFromTow: z.literal(true).optional(),
         }),
-        encounter: SectorDisplayDataSchema.extend({
-            ownerId: IntOrNull,
-            ownerName: Str,
-            shipDrones: Num,
-            retreatSector: Int,
+        encounter: EncounterArrivalSchema.extend({
             turnsUsed: Num.optional(),
             towedAlong: TowedAlongSchema.optional(),
             freedFromTow: z.literal(true).optional(),
@@ -189,6 +186,10 @@ export const HyperspaceJump = defineCommand('hyperspaceJump', {
             fuelUsed: Num,
             turnsUsed: Num,
         },
+        encounter: EncounterArrivalSchema.extend({
+            fuelUsed: Num,
+            turnsUsed: Num,
+        }),
         destroyed: { reason: Str },
     }),
 });

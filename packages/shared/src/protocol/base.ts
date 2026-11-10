@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { defineCommand, outcomes } from './define.js';
 
-import { Int, Num, Str, PositiveInt, SectorNumber } from './common.js';
+import { Int, Num, Str, PositiveInt, SectorNumber, EncounterArrivalSchema } from './common.js';
 
 export const BaseInfo = defineCommand('baseInfo', {
     request: {},
@@ -137,6 +137,11 @@ export const BwarpBeam = defineCommand('bwarpBeam', {
             fuelUsed: Num,
             turnsUsed: Num,
         },
+        encounter: EncounterArrivalSchema.extend({
+            hops: Int,
+            fuelUsed: Num,
+            turnsUsed: Num,
+        }),
         destroyed: { reason: Str },
     }),
 });

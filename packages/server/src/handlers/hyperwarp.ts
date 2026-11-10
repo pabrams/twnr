@@ -1,4 +1,3 @@
-import { closeDestroyedSession } from '../state/messaging.js';
 import type { CommandRequest } from '@twnr/shared';
 import { requireOnlinePlayer } from '../state/players.js';
 import { getGraph } from '../state/graph-cache.js';
@@ -13,7 +12,7 @@ import { getDeployedDronesByOwnerBySector } from '../db/queries/drones.js';
 import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { broadcastPlayerMoved } from '../services/sector-activity.js';
-import { resolveMinesOnEntry } from '../services/mine-encounter.js';
+import { arriveInSector } from '../services/arrival.js';
 import { type CommandResult, commandRefusal } from './command.js';
 
 export async function serveHyperspaceJump(
@@ -102,14 +101,28 @@ export async function serveHyperspaceJump(
 
     void broadcastPlayerMoved(playerId, currentSector, targetSector);
 
+    const arrival = await arriveInSector(playerId);
+    if (arrival.kind === 'destroyed') {
+        return { outcome: 'destroyed', reason: 'Destroyed by proximity mine' };
+    }
+
     if (turnResult.turnsUsed) {
         notifyTurnChange(playerId, turnResult.turnsUsed, 'hyperspace jump');
     }
-    const mineOutcome = await resolveMinesOnEntry(playerId);
-    if (mineOutcome.destroyed) {
-        closeDestroyedSession(playerId, 'Ship destroyed');
-        return { outcome: 'destroyed', reason: 'Destroyed by proximity mine' };
+
+    if (arrival.kind === 'encounter') {
+        return {
+            outcome: 'encounter',
+            ...arrival.sectorData,
+            ownerId: arrival.ownerId,
+            ownerName: arrival.ownerName,
+            shipDrones: arrival.shipDrones,
+            retreatSector: currentSector,
+            fuelUsed: fuelCost,
+            turnsUsed: turnResult.turnsUsed,
+        };
     }
+
     return {
         outcome: 'ok',
         targetSector,
