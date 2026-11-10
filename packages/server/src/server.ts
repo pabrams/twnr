@@ -234,9 +234,6 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
                 tokenVersion,
             }),
         };
-        await sendEnvelope(playerId, welcomeMsg);
-        await sendStatsSnapshot(playerId);
-
         const BUCKET_CAPACITY = 50;
         const BUCKET_REFILL_PER_SEC = 20;
         let tokens = BUCKET_CAPACITY;
@@ -332,6 +329,9 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
                 broadcastTo({ type: Events.PlayerLeft.name, playerId }, clientsToNotify);
             }
         });
+
+        await sendEnvelope(playerId, welcomeMsg);
+        await sendStatsSnapshot(playerId);
     } catch (error) {
         console.error('Connection error:', error);
         ws.close();
