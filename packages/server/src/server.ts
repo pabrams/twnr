@@ -116,6 +116,15 @@ app.get(/.*/, (req, res, next) => {
     res.sendFile(path.join(clientDist, 'index.html'));
 });
 
+function formatDuration(totalSeconds: number): string {
+    const h = Math.floor(totalSeconds / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const sec = totalSeconds % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${sec}s`;
+    return `${sec}s`;
+}
+
 wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
     aliveSockets.add(ws);
     ws.on('pong', () => aliveSockets.add(ws));
@@ -162,7 +171,10 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
 
         const respawn = await tryRespawnPlayer(playerRow.id);
         if (respawn.kind === 'wait') {
-            ws.close(1008, `Ship destroyed; respawn in ${respawn.remainingSeconds}s`);
+            ws.close(
+                1008,
+                `Ship destroyed; respawn in ${formatDuration(respawn.remainingSeconds)}`,
+            );
             return;
         }
         if (respawn.kind === 'respawned') {

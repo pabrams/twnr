@@ -85,7 +85,7 @@ export const COMPUTER = makeDomain('COMPUTER', {
     transporterSuccess: '[bg]Security code accepted, engaging transporter control.[/bg]',
     transporterTurnsLeft: '[g]One turn deducted, [/g][bc]{turns}[/bc] [g]turns left.[/g]',
     transporterUnknownShip: '[br]No ship with that number.[/br]',
-    transporterCannotSelf: '[br]Already on that ship.[/br]',
+    transporterCannotSelf: '[br]Already in that ship.[/br]',
     transporterDetailHeader: '[bc]Ship #{shipNum}[/bc]',
     transporterDetailLine: '  [g]{label}[/g] [by]:[/by] [bc]{value}[/bc]',
 
