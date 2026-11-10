@@ -1,5 +1,7 @@
+import { Events } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
 import { requireOnlinePlayer } from '../state/players.js';
+import { broadcastToSectorObservers } from '../services/sector-activity.js';
 import { isInEncounter } from '../services/encounter.js';
 import { refreshSectorObservation } from '../services/sector-observations.js';
 import { ownershipFrom } from '../services/owner-format.js';
@@ -162,10 +164,24 @@ export async function serveDeployMine(
             return {
                 sectorMines: resolvedTarget,
                 shipMines: cap.current_qty - delta,
+                delta,
             };
         },
         async (result) => {
             await refreshSectorObservation(playerId, sectorDbId);
+            if (result.delta !== 0) {
+                void broadcastToSectorObservers(playerId, {
+                    type: Events.SectorDefensesChanged.name,
+                    playerName: player.name,
+                    subject: 'mines',
+                    change:
+                        result.delta > 0
+                            ? 'deployed'
+                            : mineType === 'proximity' && result.sectorMines === 0
+                              ? 'collectedAll'
+                              : 'collectedSome',
+                });
+            }
             return {
                 outcome: 'ok',
                 mineType,

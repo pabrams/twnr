@@ -108,6 +108,28 @@ export const droneWaveLaunched: EventHandler<'DroneWaveLaunched', CombatContext>
     );
 };
 
+const DEFENSE_CHANGE_NOTICES = {
+    drones: {
+        deployed: NOTIFY.dronesDeployed,
+        collectedSome: NOTIFY.dronesCollectedSome,
+        collectedAll: NOTIFY.dronesCollectedAll,
+    },
+    mines: {
+        deployed: NOTIFY.minesDeployed,
+        collectedSome: NOTIFY.minesCollectedSome,
+        collectedAll: NOTIFY.minesCollectedAll,
+    },
+} as const;
+
+export const sectorDefensesChanged: EventHandler<'SectorDefensesChanged', CombatContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln(
+        render(DEFENSE_CHANGE_NOTICES[msg.subject][msg.change], { name: msg.playerName }),
+    );
+};
+
 export const shipAttacked: EventHandler<'ShipAttacked', CombatContext> = (ctx, msg) => {
     const attacker = msg.attackerName;
     const shields = msg.defenderShieldsLost;

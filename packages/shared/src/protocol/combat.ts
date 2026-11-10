@@ -68,6 +68,12 @@ export const DroneWaveLaunched = defineEvent('droneWaveLaunched', {
     defenderName: Str,
 });
 
+export const SectorDefensesChanged = defineEvent('sectorDefensesChanged', {
+    playerName: Str,
+    subject: z.enum(['drones', 'mines']),
+    change: z.enum(['deployed', 'collectedSome', 'collectedAll']),
+});
+
 export const AttackTargets = defineCommand('attackTargets', {
     request: {},
     reply: outcomes({

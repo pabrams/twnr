@@ -203,6 +203,7 @@ export const Events = {
     ShipAttacked: combat.ShipAttacked,
     WeaponsPoweringUp: combat.WeaponsPoweringUp,
     DroneWaveLaunched: combat.DroneWaveLaunched,
+    SectorDefensesChanged: combat.SectorDefensesChanged,
     TowReleased: ship.TowReleased,
     TowAttached: ship.TowAttached,
     ClanMembershipChanged: clan.ClanMembershipChanged,

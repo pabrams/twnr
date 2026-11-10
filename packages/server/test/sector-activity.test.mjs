@@ -274,3 +274,112 @@ describe('Sector activity notifications', () => {
     }
   });
 });
+
+describe('Deploy/collect sector notifications', () => {
+  async function createArmedPlayer(name, sector = 1, drones = 0) {
+    const { userId, token } = await createTestUser(pool);
+    const playerId = await createTestPlayer(pool, userId, UNIVERSE_ID, name, sector, drones);
+    return { id: playerId, token };
+  }
+
+  async function giveMines(playerId, itemName, quantity) {
+    await pool.query(
+      `INSERT INTO ship_hardware (ship_id, hardware_item_id, quantity)
+       SELECT p.ship_id, hi.id, $3 FROM players p, hardware_item hi
+       WHERE p.id = $1 AND hi.name = $2`,
+      [playerId, itemName, quantity],
+    );
+  }
+
+  it('announces drone deploys and collects with the right wording case', async () => {
+    const sector = 5;
+    const actor = await createArmedPlayer(`act_dep_${Date.now()}`, sector, 10);
+    const observer = await createArmedPlayer(`obs_dep_${Date.now()}`, sector);
+    const { ws: wsA, ready: rA } = await connectWS({ token: actor.token, universeId: UNIVERSE_ID });
+    const { ws: wsO, ready: rO } = await connectWS({ token: observer.token, universeId: UNIVERSE_ID });
+    await rA; await rO;
+    try {
+      let evt = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      const silentActor = expectNoMsg(wsA, Events.SectorDefensesChanged.name, 600);
+      await wsRequest(wsA, { type: Commands.DeployDrones.name, quantity: 5 }, Commands.DeployDrones.reply.name);
+      let msg = await evt;
+      assert.equal(msg.subject, 'drones');
+      assert.equal(msg.change, 'deployed');
+      assert.equal(typeof msg.playerName, 'string');
+      await silentActor;
+
+      evt = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      await wsRequest(wsA, { type: Commands.DeployDrones.name, quantity: 2 }, Commands.DeployDrones.reply.name);
+      msg = await evt;
+      assert.equal(msg.change, 'collectedSome');
+
+      evt = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      await wsRequest(wsA, { type: Commands.DeployDrones.name, quantity: 0 }, Commands.DeployDrones.reply.name);
+      msg = await evt;
+      assert.equal(msg.change, 'collectedAll');
+    } finally {
+      await closeWS(wsA);
+      await closeWS(wsO);
+    }
+  });
+
+  it('is silent when the deployed quantity does not change', async () => {
+    const sector = 6;
+    const actor = await createArmedPlayer(`act_dep0_${Date.now()}`, sector, 10);
+    const observer = await createArmedPlayer(`obs_dep0_${Date.now()}`, sector);
+    const { ws: wsA, ready: rA } = await connectWS({ token: actor.token, universeId: UNIVERSE_ID });
+    const { ws: wsO, ready: rO } = await connectWS({ token: observer.token, universeId: UNIVERSE_ID });
+    await rA; await rO;
+    try {
+      const first = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      await wsRequest(wsA, { type: Commands.DeployDrones.name, quantity: 4 }, Commands.DeployDrones.reply.name);
+      await first;
+      const silent = expectNoMsg(wsO, Events.SectorDefensesChanged.name, 600);
+      await wsRequest(wsA, { type: Commands.DeployDrones.name, quantity: 4 }, Commands.DeployDrones.reply.name);
+      await silent;
+      await wsRequest(wsA, { type: Commands.DeployDrones.name, quantity: 0 }, Commands.DeployDrones.reply.name);
+    } finally {
+      await closeWS(wsA);
+      await closeWS(wsO);
+    }
+  });
+
+  it('says "mines" for both types, with limpet and proximity collect rules', async () => {
+    const sector = 7;
+    const actor = await createArmedPlayer(`act_mine_${Date.now()}`, sector);
+    const observer = await createArmedPlayer(`obs_mine_${Date.now()}`, sector);
+    await giveMines(actor.id, 'proximity_mine', 5);
+    await giveMines(actor.id, 'seeker_mine', 5);
+    const { ws: wsA, ready: rA } = await connectWS({ token: actor.token, universeId: UNIVERSE_ID });
+    const { ws: wsO, ready: rO } = await connectWS({ token: observer.token, universeId: UNIVERSE_ID });
+    await rA; await rO;
+    try {
+      let evt = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      await wsRequest(wsA, { type: Commands.DeployMine.name, mineType: 'proximity', quantity: 3 }, Commands.DeployMine.reply.name);
+      let msg = await evt;
+      assert.equal(msg.subject, 'mines');
+      assert.equal(msg.change, 'deployed');
+
+      evt = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      await wsRequest(wsA, { type: Commands.DeployMine.name, mineType: 'seeker', quantity: 2 }, Commands.DeployMine.reply.name);
+      msg = await evt;
+      assert.equal(msg.subject, 'mines');
+      assert.equal(msg.change, 'deployed');
+
+      // Collecting the last proximity mines says "collects the deployed mines" even while limpets remain.
+      evt = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      await wsRequest(wsA, { type: Commands.DeployMine.name, mineType: 'proximity', quantity: 0 }, Commands.DeployMine.reply.name);
+      msg = await evt;
+      assert.equal(msg.change, 'collectedAll');
+
+      // Collecting limpets always reads as "some", even when the last one is removed.
+      evt = waitForMsg(wsO, Events.SectorDefensesChanged.name);
+      await wsRequest(wsA, { type: Commands.DeployMine.name, mineType: 'seeker', quantity: 0 }, Commands.DeployMine.reply.name);
+      msg = await evt;
+      assert.equal(msg.change, 'collectedSome');
+    } finally {
+      await closeWS(wsA);
+      await closeWS(wsO);
+    }
+  });
+});

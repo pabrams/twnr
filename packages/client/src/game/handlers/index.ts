@@ -86,6 +86,7 @@ const handlers: HandlerMap = {
     [Events.ShipAttacked.name]: combat.shipAttacked,
     [Events.WeaponsPoweringUp.name]: combat.weaponsPoweringUp,
     [Events.DroneWaveLaunched.name]: combat.droneWaveLaunched,
+    [Events.SectorDefensesChanged.name]: combat.sectorDefensesChanged,
 
     [Commands.TakeColonists.reply.name]: planet.takeColonists,
     [Commands.LeaveColonists.reply.name]: planet.leaveColonists,

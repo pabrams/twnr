@@ -2,7 +2,7 @@ import { Events } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
 import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
 import { sendEnvelope, closeDestroyedSession } from '../state/messaging.js';
-import { broadcastPlayerMoved } from '../services/sector-activity.js';
+import { broadcastPlayerMoved, broadcastToSectorObservers } from '../services/sector-activity.js';
 import { getSectorDrones, resolveSectorId } from '../services/sector-lookup.js';
 import { buildSectorDisplayData } from '../services/sector-display.js';
 import { isInEncounter, leaveEncounter } from '../services/encounter.js';
@@ -186,14 +186,23 @@ export async function serveDeployDrones(
                 await insertSectorDrones(sectorDbId, ownerPlayerArg, ownerClanArg, target, client);
             }
 
-            return updatedShipDrones;
+            return { updatedShipDrones, delta };
         },
-        async (newShipDrones) => {
+        async ({ updatedShipDrones, delta }) => {
             await refreshSectorObservation(playerId, deploySectorDbId);
+            if (delta !== 0) {
+                void broadcastToSectorObservers(playerId, {
+                    type: Events.SectorDefensesChanged.name,
+                    playerName: player.name,
+                    subject: 'drones',
+                    change:
+                        delta > 0 ? 'deployed' : target === 0 ? 'collectedAll' : 'collectedSome',
+                });
+            }
             return {
                 outcome: 'ok' as const,
                 sectorDrones: target,
-                shipDrones: newShipDrones,
+                shipDrones: updatedShipDrones,
             };
         },
     );

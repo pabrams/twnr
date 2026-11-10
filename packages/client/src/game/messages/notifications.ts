@@ -26,6 +26,13 @@ export const NOTIFY = makeDomain('NOTIFY', {
     droneWaveLaunched:
         '\r\n[y][bm]{attacker}[/bm] launches a wave of drones at [bm]{defender}[/bm].[/y]',
 
+    dronesDeployed: '\r\n[y][bm]{name}[/bm] deploys some drones.[/y]',
+    dronesCollectedSome: '\r\n[y][bm]{name}[/bm] collects some of the deployed drones.[/y]',
+    dronesCollectedAll: '\r\n[y][bm]{name}[/bm] collects the deployed drones.[/y]',
+    minesDeployed: '\r\n[y][bm]{name}[/bm] deploys some mines.[/y]',
+    minesCollectedSome: '\r\n[y][bm]{name}[/bm] collects some of the deployed mines.[/y]',
+    minesCollectedAll: '\r\n[y][bm]{name}[/bm] collects the deployed mines.[/y]',
+
     playerLandsPlanet: '\r\n[y][bm]{name}[/bm] lands on {planet}.[/y]',
     playerLandsPlanetUnknown: '\r\n[y][bm]{name}[/bm] lands on a planet.[/y]',
     playerLiftsOff: '\r\n[by][bm]{name}[/bm] lifts off {planet}.[/by]',
