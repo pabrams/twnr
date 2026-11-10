@@ -26,6 +26,10 @@ export async function serveTowSpacecraft(
 ): Promise<CommandResult<'TowSpacecraft'>> {
     const player = requireOnlinePlayer(playerId);
 
+    if (player.docked || player.at_starbase) {
+        return commandRefusal('docked');
+    }
+
     const state = await getTowState(playerId);
     if (state) {
         await clearTowedShip(playerId);
@@ -103,6 +107,10 @@ export async function serveTowAttach(
     data: CommandRequest<'TowAttach'>,
 ): Promise<CommandResult<'TowAttach'>> {
     const player = requireOnlinePlayer(playerId);
+
+    if (player.docked || player.at_starbase) {
+        return commandRefusal('docked');
+    }
 
     const clanId = await getPlayerClanId(playerId);
 

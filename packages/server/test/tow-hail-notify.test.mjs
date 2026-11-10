@@ -122,3 +122,23 @@ describe('Tow notifications', () => {
     }
   });
 });
+
+describe('Towing while docked', () => {
+  it('refuses the tow menu and attaching while docked', async () => {
+    const tower = await createPlayer(`towdk_t_${Date.now()}`);
+    const pilot = await createPlayer(`towdk_p_${Date.now()}`);
+    const { ws: wsT, ready: rT } = await connectWS({ token: tower.token, universeId: UNIVERSE_ID });
+    await rT;
+    try {
+      await wsRequest(wsT, { type: Commands.Dock.name }, Commands.Dock.reply.name);
+      const menu = await wsRequest(wsT, { type: Commands.TowSpacecraft.name }, Commands.TowSpacecraft.reply.name);
+      assert.equal(menu.outcome, 'refused');
+      assert.equal(menu.reason, 'docked');
+      const attach = await wsRequest(wsT, { type: Commands.TowAttach.name, shipId: await shipIdOf(pilot.id) }, Commands.TowAttach.reply.name);
+      assert.equal(attach.outcome, 'refused');
+      assert.equal(attach.reason, 'docked');
+    } finally {
+      await closeWS(wsT);
+    }
+  });
+});
