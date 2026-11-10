@@ -36,6 +36,7 @@ import { checkAndDeductTurns } from '../turn-logic.js';
 import { cargoUsed, formatCargo } from './cargo-utils.js';
 import { currentClass0Prices } from '../services/class0-prices.js';
 import { getTowingPlayerForShip, clearTowedShip } from '../db/queries/tow.js';
+import { insertMemo } from '../db/queries/message.js';
 import { getPlayerShipId } from '../db/queries/player.js';
 import { experienceDeltas, scalarDelta } from '../game-config.js';
 import { notifyTurnChange } from '../services/notify.js';
@@ -143,6 +144,13 @@ export async function serveDock(playerId: number): Promise<CommandResult<'Dock'>
                     towedName: player.name,
                 });
             }
+            await insertMemo(
+                towerId,
+                playerId,
+                null,
+                'tow',
+                `I broke free of your tow line in sector ${player.sector}.`,
+            );
         }
     }
 

@@ -44,6 +44,7 @@ export async function serveHailSend(
     const body = data.body;
     const sender = requireOnlinePlayer(playerId);
     const recipient = onlinePlayers[data.recipientPlayerId];
+    await insertMemo(data.recipientPlayerId, playerId, null, 'hail', body);
     if (recipient) {
         sendEnvelope(data.recipientPlayerId, {
             type: Events.HailReceived.name,
@@ -52,6 +53,5 @@ export async function serveHailSend(
         });
         return { outcome: 'delivered' };
     }
-    await insertMemo(data.recipientPlayerId, playerId, null, 'hail', body);
     return { outcome: 'queued' };
 }

@@ -16,6 +16,7 @@ import {
     findVisitedSectorsInSet,
 } from '../db/queries/sector.js';
 import { deductTurns, fetchMoveTurnContext } from '../turn-logic.js';
+import { insertMemo } from '../db/queries/message.js';
 import {
     getTowState,
     moveTowedShip,
@@ -126,6 +127,13 @@ export async function serveMove(
                 towedName: player.name,
             });
         }
+        await insertMemo(
+            towerId,
+            playerId,
+            null,
+            'tow',
+            `I broke free of your tow line in sector ${currentSector}.`,
+        );
     }
 
     const arrival = await arriveInSector(playerId);

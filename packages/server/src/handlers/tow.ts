@@ -13,6 +13,8 @@ import {
 } from '../db/queries/tow.js';
 import { getShipTurnsPerWarp } from '../db/queries/ship.js';
 import { getPlayerClanId } from '../db/queries/clan.js';
+import { insertMemo } from '../db/queries/message.js';
+import { notifyAndMail } from '../services/notify.js';
 import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 export function combinedTurnsPerWarp(selfTpw: number, towedTpw: number): number {
@@ -27,6 +29,14 @@ export async function serveTowSpacecraft(
     const state = await getTowState(playerId);
     if (state) {
         await clearTowedShip(playerId);
+        if (state.towed_owner_player_id !== null) {
+            await notifyAndMail({
+                recipientId: state.towed_owner_player_id,
+                sender: { kind: 'player', playerId, displayName: player.name },
+                kind: 'tow',
+                body: `I released the tow line on your ship in sector ${player.sector}.`,
+            });
+        }
         return { outcome: 'disengaged' };
     }
 
@@ -143,12 +153,21 @@ export async function serveTowAttach(
                 pilotPlayerId: target.pilot_player_id,
             };
         },
-        (result) => {
-            if (result.pilotPlayerId !== null && onlinePlayers[result.pilotPlayerId]) {
-                sendEnvelope(result.pilotPlayerId, {
-                    type: Events.TowAttached.name,
-                    towingName: player.name,
-                });
+        async (result) => {
+            if (result.pilotPlayerId !== null) {
+                if (onlinePlayers[result.pilotPlayerId]) {
+                    sendEnvelope(result.pilotPlayerId, {
+                        type: Events.TowAttached.name,
+                        towingName: player.name,
+                    });
+                }
+                await insertMemo(
+                    result.pilotPlayerId,
+                    playerId,
+                    null,
+                    'tow',
+                    `I attached a tow line to your ship in sector ${player.sector}.`,
+                );
             }
             return {
                 outcome: 'ok' as const,
