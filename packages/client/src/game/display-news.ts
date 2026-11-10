@@ -76,6 +76,17 @@ export function renderNewsEvent(event: GameEvent): string {
                 owner: formatOwner(event.defenseOwner),
                 sector: event.sectorNumber,
             });
+        case 'player_ship_surrendered':
+            return render(NEWS_EVENT[event.kind], {
+                victim: event.victim.name,
+                shipType: formatShipType(event.destroyedShipType),
+                owner: formatOwner(event.defenseOwner),
+            });
+        case 'player_ship_self_destructed':
+            return render(NEWS_EVENT[event.kind], {
+                victim: event.victim.name,
+                shipType: formatShipType(event.destroyedShipType),
+            });
         case 'planet_collision':
             return render(NEWS_EVENT[event.kind], {
                 planet: event.planet.name,

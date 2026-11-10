@@ -5,6 +5,8 @@ import { insertGameEvent, type GameEventVisibility } from '../db/queries/game-ev
 const VISIBILITY_BY_KIND: Record<GameEventKind, GameEventVisibility> = {
     player_ship_destroyed_by_ship_combat: 'galactic',
     player_ship_destroyed_by_sector_defenses: 'galactic',
+    player_ship_surrendered: 'galactic',
+    player_ship_self_destructed: 'galactic',
     planet_collision: 'galactic',
     planet_destroyed: 'galactic',
     player_joined_universe: 'galactic',

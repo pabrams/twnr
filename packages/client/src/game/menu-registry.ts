@@ -111,6 +111,13 @@ function computerCommandsWithBack(backLabel: string): MenuCommandEntry[] {
             targetMenu: null,
             sortOrder: 93,
         },
+        {
+            command: 'selfDestruct',
+            keyPattern: 's',
+            label: 'Self-destruct',
+            targetMenu: null,
+            sortOrder: 94,
+        },
         { command: 'helpMenu', keyPattern: '?', label: 'Help', targetMenu: null, sortOrder: 95 },
         { command: 'back', keyPattern: 'q', label: backLabel, targetMenu: null, sortOrder: 100 },
     ];
@@ -522,6 +529,13 @@ export const MENU_REGISTRY: MenuEntry[] = [
         parentMenu: 'sector',
         commands: [
             {
+                command: 'helpMenu',
+                keyPattern: '<enter>',
+                label: 'Show options',
+                targetMenu: null,
+                sortOrder: 5,
+            },
+            {
                 command: 'attackSectorDrones',
                 keyPattern: 'a',
                 label: 'Attack',
@@ -529,11 +543,39 @@ export const MENU_REGISTRY: MenuEntry[] = [
                 sortOrder: 10,
             },
             {
+                command: 'scanSector',
+                keyPattern: 'd',
+                label: 'Display sector',
+                targetMenu: null,
+                sortOrder: 15,
+            },
+            {
+                command: 'playerInfo',
+                keyPattern: 'i',
+                label: 'Player info',
+                targetMenu: null,
+                sortOrder: 18,
+            },
+            {
                 command: 'retreatFromDrones',
                 keyPattern: 'r',
                 label: 'Retreat',
                 targetMenu: null,
                 sortOrder: 20,
+            },
+            {
+                command: 'surrenderToDrones',
+                keyPattern: 's',
+                label: 'Surrender',
+                targetMenu: null,
+                sortOrder: 30,
+            },
+            {
+                command: 'helpMenu',
+                keyPattern: '?',
+                label: 'Help',
+                targetMenu: null,
+                sortOrder: 95,
             },
         ],
     },

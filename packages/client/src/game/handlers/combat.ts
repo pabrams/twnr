@@ -1,7 +1,7 @@
 import { Menu, Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT, NOTIFY } from '../messages/index.js';
+import { COMBAT, EVENT, NOTIFY } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { showDroneEncounter, type DisplayCombatCtx } from '../display-combat.js';
 import { showEncounterArrival } from './movement.js';
@@ -47,18 +47,14 @@ export const attackSectorDrones: ReplyHandler<'AttackSectorDrones', CombatContex
         return;
     }
     ctx.io.term.writeln('');
-    ctx.io.term.writeln(
-        render(EVENT.combatLost, {
-            lost: msg.dronesLost,
-            remaining: msg.sectorDronesRemaining,
-            ship: msg.shipDrones,
-        }),
-    );
+    ctx.io.term.writeln(render(COMBAT.droneRoundLost, { lost: msg.dronesLost }));
+    ctx.io.term.writeln(render(COMBAT.droneRoundDestroyed, { destroyed: msg.dronesLost }));
     renderAttributeChange(ctx, msg.expDelta ?? 0, msg.repDelta ?? 0, 'combat');
     refreshMinimap(ctx);
     if (msg.victory) {
         ctx.world.mode = Menu.Sector;
-        ctx.io.term.writeln(render(EVENT.sectorCleared));
+        ctx.io.term.writeln(render(COMBAT.droneRoundVictory));
+        let resumedWithMove = false;
         if (ctx.autopilot.paused) {
             const atDestination = ctx.autopilot.step >= ctx.autopilot.path.length;
             ctx.autopilot.paused = false;
@@ -73,12 +69,32 @@ export const attackSectorDrones: ReplyHandler<'AttackSectorDrones', CombatContex
                 ctx.io.term.writeln(render(EVENT.autopilotResuming));
                 ctx.io.term.writeln(render(EVENT.autopilotWarping, { sector: nextSector }));
                 ctx.io.sendMsg(command(Commands.Move, { sector: nextSector }));
+                resumedWithMove = true;
             }
         }
+        if (!resumedWithMove) {
+            ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
+        }
     } else {
-        showDroneEncounter(ctx, msg.sectorDronesRemaining, ctx.encounter.ownerName, msg.shipDrones);
+        showDroneEncounter(ctx, msg.sectorDronesRemaining, msg.shipDrones);
         reopenEncounterMenu(ctx);
     }
+};
+
+export const surrender: ReplyHandler<'Surrender', CombatContext> = (ctx, msg) => {
+    if (msg.outcome === 'encounterOver') {
+        ctx.world.mode = Menu.Sector;
+        ctx.io.term.writeln(render(COMBAT.encounterOver));
+        ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
+        return;
+    }
+    ctx.io.term.writeln(render(COMBAT.surrendered));
+    renderAttributeChange(ctx, msg.expDelta, msg.repDelta, 'surrendering');
+};
+
+export const selfDestruct: ReplyHandler<'SelfDestruct', CombatContext> = (ctx, msg) => {
+    ctx.io.term.writeln(render(COMBAT.selfDestructed));
+    renderAttributeChange(ctx, msg.expDelta, msg.repDelta, 'self-destructing');
 };
 
 export const retreatFromDrones: ReplyHandler<'RetreatFromDrones', CombatContext> = (ctx, msg) => {

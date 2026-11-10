@@ -140,6 +140,8 @@ export const Commands = {
     DeployDrones: combat.DeployDrones,
     AttackSectorDrones: combat.AttackSectorDrones,
     RetreatFromDrones: combat.RetreatFromDrones,
+    Surrender: combat.Surrender,
+    SelfDestruct: combat.SelfDestruct,
     ListDeployedDrones: combat.ListDeployedDrones,
     DeployMineInfo: combat.DeployMineInfo,
     DeployMine: combat.DeployMine,

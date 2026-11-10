@@ -30,9 +30,6 @@ export const EVENT = makeDomain('EVENT', {
     deployMineResult:
         '\r\n[bc]{label} mines — [by]{ship}[/by] on ship, [by]{sector}[/by] in sector.[/bc]',
 
-    combatLost:
-        '[g]Lost [by]{lost}[/by] drones. Sector drones remaining: [br]{remaining}[/br]. Ship drones: [g]{ship}[/g]',
-    sectorCleared: '[bg]Sector cleared![/bg]',
     retreated: '\r\n[by]Retreated to sector[/by] [bc]{sector}[/bc]',
 
     alertIntrusion:

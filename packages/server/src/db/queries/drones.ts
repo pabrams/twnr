@@ -165,6 +165,39 @@ export async function getSectorDroneDisplayInfo(
     };
 }
 
+export async function getSectorDroneOwnerJoin(
+    sectorDbId: number,
+    db: Queryable = pool,
+): Promise<
+    | {
+          owner_player_id: number | null;
+          owner_clan_id: number | null;
+          owner_player_name: string | null;
+          owner_clan_name: string | null;
+          owner_clan_number: number | null;
+      }
+    | undefined
+> {
+    const res = await db.query<{
+        owner_player_id: number | null;
+        owner_clan_id: number | null;
+        owner_player_name: string | null;
+        owner_clan_name: string | null;
+        owner_clan_number: number | null;
+    }>(
+        `SELECT sf.owner_player_id, sf.owner_clan_id,
+                p.name AS owner_player_name,
+                c.name AS owner_clan_name,
+                c.universe_clan_number AS owner_clan_number
+         FROM sector_drones sf
+         LEFT JOIN players p ON sf.owner_player_id = p.id
+         LEFT JOIN clans c ON sf.owner_clan_id = c.id
+         WHERE sf.sector_id = $1 AND sf.quantity > 0`,
+        [sectorDbId],
+    );
+    return res.rows[0];
+}
+
 export async function getSectorDroneOwners(
     sectorDbId: number,
     db: Queryable = pool,

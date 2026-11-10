@@ -166,6 +166,28 @@ export const AttackSectorDrones = defineCommand('attackSectorDrones', {
     }),
 });
 
+/** Give up a drone encounter: the ship is destroyed and the session ends. */
+export const Surrender = defineCommand('surrender', {
+    request: {},
+    reply: outcomes({
+        destroyed: {
+            expDelta: Num,
+            repDelta: Num,
+        },
+        encounterOver: {},
+    }),
+});
+
+export const SelfDestruct = defineCommand('selfDestruct', {
+    request: {},
+    reply: outcomes({
+        destroyed: {
+            expDelta: Num,
+            repDelta: Num,
+        },
+    }),
+});
+
 /** The sector the player retreated into, as a full sector display. */
 export const RetreatFromDrones = defineCommand('retreatFromDrones', {
     request: {},

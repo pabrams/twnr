@@ -51,7 +51,12 @@ import { serveStarbaseInfo } from './starbase-info.js';
 import { serveBuyDrones, serveBuyShields, serveBuyHolds } from './ship-upgrades.js';
 import { serveBuyShipTradein, serveBuyShipNew } from './ship-exchange.js';
 import { serveJettison } from './ship-cargo.js';
-import { serveAttackTargets, servePowerUpWeapons, serveAttackShip } from './combat.js';
+import {
+    serveAttackTargets,
+    servePowerUpWeapons,
+    serveAttackShip,
+    serveSelfDestruct,
+} from './combat.js';
 import {
     serveSectorPlanets,
     serveLandOnPlanet,
@@ -74,6 +79,7 @@ import {
     serveDeployDrones,
     serveAttackSectorDrones,
     serveRetreatFromDrones,
+    serveSurrender,
     serveListDeployedDrones,
 } from './sector-drones.js';
 import { serveHyperspaceJump } from './hyperwarp.js';
@@ -163,6 +169,8 @@ const handlers: HandlerMap = {
     DeployDrones: serveDeployDrones,
     AttackSectorDrones: serveAttackSectorDrones,
     RetreatFromDrones: serveRetreatFromDrones,
+    Surrender: serveSurrender,
+    SelfDestruct: serveSelfDestruct,
     BuyShipNew: serveBuyShipNew,
     ListDeployedDrones: serveListDeployedDrones,
     HyperspaceJump: serveHyperspaceJump,

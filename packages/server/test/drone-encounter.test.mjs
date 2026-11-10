@@ -304,3 +304,123 @@ describe('Arrival pipeline', () => {
     }
   });
 });
+
+describe('Surrender and self-destruct', () => {
+  it('refuses a drone wave over the per-attack cap', async () => {
+    const p = await createPlayer(`cap_p_${Date.now()}`, 1, 2000);
+    const enemy = await createPlayer(`cap_e_${Date.now()}`, 1);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    await ready;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      const capRes = await pool.query(
+        `SELECT st.max_drone_attack FROM ships s
+         JOIN universe_ship_types st ON st.universe_id = s.universe_id AND st.slug = s.ship_type_slug
+         WHERE s.id = (SELECT ship_id FROM players WHERE id = $1)`,
+        [p.id],
+      );
+      const cap = capRes.rows[0].max_drone_attack;
+      const res = await wsRequest(ws, { type: Commands.AttackSectorDrones.name, drones: cap + 1 }, Commands.AttackSectorDrones.reply.name);
+      assert.equal(res.outcome, 'refused');
+      assert.equal(res.reason, 'exceedsMaxDroneAttack');
+      assert.equal(res.detail.max, cap);
+    } finally {
+      if (target) await clearDrones(target);
+      await closeWS(ws);
+    }
+  });
+
+  it('surrender destroys the ship, applies the configured penalty and records its own event', async () => {
+    const p = await createPlayer(`sur_p_${Date.now()}`, 1, 5);
+    const enemy = await createPlayer(`sur_e_${Date.now()}`, 1);
+    await pool.query('UPDATE players SET experience = 100, reputation = 50 WHERE id = $1', [p.id]);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    await ready;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      const closed = new Promise((resolve) => ws.on('close', (code, reason) => resolve(reason.toString())));
+      const res = await wsRequest(ws, { type: Commands.Surrender.name }, Commands.Surrender.reply.name);
+      assert.equal(res.outcome, 'destroyed');
+      assert.equal(res.expDelta, -50);
+      assert.equal(res.repDelta, -25);
+      assert.match(await closed, /Ship destroyed/);
+
+      const row = await pool.query('SELECT ship_id, current_sector_id, experience, reputation FROM players WHERE id = $1', [p.id]);
+      assert.equal(row.rows[0].ship_id, null);
+      assert.equal(row.rows[0].current_sector_id, null);
+      assert.equal(row.rows[0].experience, 50);
+      assert.equal(row.rows[0].reputation, 25);
+
+      const evt = await pool.query(
+        `SELECT payload FROM game_events WHERE kind = 'player_ship_surrendered' ORDER BY id DESC LIMIT 1`,
+      );
+      assert.equal(evt.rows.length, 1);
+      assert.equal(evt.rows[0].payload.victim.playerId, p.id);
+      assert.equal(evt.rows[0].payload.defenseOwner.kind, 'player');
+      assert.equal(evt.rows[0].payload.defenseOwner.playerId, enemy.id);
+    } finally {
+      if (target) await clearDrones(target);
+      await closeWS(ws);
+    }
+  });
+
+  it('surrender after the drones vanish just ends the encounter', async () => {
+    const p = await createPlayer(`surv_p_${Date.now()}`, 1, 5);
+    const enemy = await createPlayer(`surv_e_${Date.now()}`, 1);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    await ready;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: enemy.id }, 3);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+
+      await clearDrones(target);
+      const res = await wsRequest(ws, { type: Commands.Surrender.name }, Commands.Surrender.reply.name);
+      assert.equal(res.outcome, 'encounterOver');
+
+      const unblocked = await wsRequest(ws, { type: Commands.DeployDronesInfo.name }, Commands.DeployDronesInfo.reply.name);
+      assert.equal(unblocked.outcome, 'ok');
+
+      const row = await pool.query('SELECT ship_id FROM players WHERE id = $1', [p.id]);
+      assert.notEqual(row.rows[0].ship_id, null);
+    } finally {
+      if (target) await clearDrones(target);
+      await closeWS(ws);
+    }
+  });
+
+  it('self-destruct destroys the ship and records its own event', async () => {
+    const p = await createPlayer(`sd_p_${Date.now()}`, 1, 5);
+    await pool.query('UPDATE players SET experience = 100, reputation = 50 WHERE id = $1', [p.id]);
+    const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+    await ready;
+    try {
+      const closed = new Promise((resolve) => ws.on('close', (code, reason) => resolve(reason.toString())));
+      const res = await wsRequest(ws, { type: Commands.SelfDestruct.name }, Commands.SelfDestruct.reply.name);
+      assert.equal(res.outcome, 'destroyed');
+      assert.equal(res.expDelta, -50);
+      assert.equal(res.repDelta, -25);
+      assert.match(await closed, /Ship destroyed/);
+
+      const evt = await pool.query(
+        `SELECT payload FROM game_events WHERE kind = 'player_ship_self_destructed' ORDER BY id DESC LIMIT 1`,
+      );
+      assert.equal(evt.rows.length, 1);
+      assert.equal(evt.rows[0].payload.victim.playerId, p.id);
+    } finally {
+      await closeWS(ws);
+    }
+  });
+});

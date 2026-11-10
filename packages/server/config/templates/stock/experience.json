@@ -24,9 +24,11 @@
     "pvpCombat_yourFigsLostDivisor_neutralCombatant": 25,
     "pvfigsCombat_yourFigsLostDivisor_mixedColor": 15,
     "pvfigsCombat_yourFigsLostDivisor_sameColor_blueOrNeutral": 35,
-    "shipDestroyBonus_fractionOfEnemyExp": 0.10,
-    "shipDestroyPenalty_fractionOfSelfExp": 0.50,
-    "podBonus_fractionOfEnemyExp": 0.10,
-    "podPenalty_fractionOfSelfExp": 0.10
+    "shipDestroyBonus_fractionOfEnemyExp": 0.1,
+    "shipDestroyPenalty_fractionOfSelfExp": 0.5,
+    "podBonus_fractionOfEnemyExp": 0.1,
+    "podPenalty_fractionOfSelfExp": 0.1,
+    "surrenderPenalty_fractionOfSelfExp": 0.5,
+    "selfDestructPenalty_fractionOfSelfExp": 0.5
   }
 }

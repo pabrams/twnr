@@ -47,6 +47,19 @@ export const GameEventSchema = z.discriminatedUnion('kind', [
         sectorNumber: Int,
     }),
     z.object({
+        kind: z.literal('player_ship_surrendered'),
+        victim: GameEventPlayerRefSchema,
+        destroyedShipType: GameEventShipTypeRefSchema,
+        defenseOwner: GameEventOwnerRefSchema,
+        sectorNumber: Int,
+    }),
+    z.object({
+        kind: z.literal('player_ship_self_destructed'),
+        victim: GameEventPlayerRefSchema,
+        destroyedShipType: GameEventShipTypeRefSchema,
+        sectorNumber: Int,
+    }),
+    z.object({
         kind: z.literal('planet_collision'),
         planet: GameEventPlanetRefSchema,
         collidingWith: GameEventPlanetRefSchema,

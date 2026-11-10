@@ -32,6 +32,7 @@ import {
 } from '../services/combat-rewards.js';
 import { recordGameEvent } from '../services/game-events.js';
 import { isInEncounter } from '../services/encounter.js';
+import { destroyOwnShip } from '../services/ship-destruction.js';
 import { broadcastToSectorObservers } from '../services/sector-activity.js';
 import { sendStatsSnapshot } from '../services/stats-snapshot.js';
 import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
@@ -323,4 +324,22 @@ export async function serveAttackShip(
             };
         },
     );
+}
+
+export async function serveSelfDestruct(playerId: number): Promise<CommandResult<'SelfDestruct'>> {
+    const player = requireOnlinePlayer(playerId);
+
+    if (player.docked || player.at_starbase) return commandRefusal('docked');
+    if (isInEncounter(playerId)) return commandRefusal('inEncounter');
+    if ((await getOnPlanetId(playerId)) !== null) return commandRefusal('onPlanet');
+
+    const deltas = await destroyOwnShip(playerId, 'selfDestruct');
+    if (!deltas) return commandRefusal('noShip');
+
+    closeDestroyedSession(playerId, 'Ship destroyed');
+    return {
+        outcome: 'destroyed',
+        expDelta: deltas.experienceDelta,
+        repDelta: deltas.reputationDelta,
+    };
 }

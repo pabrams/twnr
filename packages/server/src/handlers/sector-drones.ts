@@ -1,7 +1,9 @@
 import { Events } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
 import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
-import { sendEnvelope } from '../state/messaging.js';
+import { sendEnvelope, closeDestroyedSession } from '../state/messaging.js';
+import { destroyOwnShip } from '../services/ship-destruction.js';
+import { resolveOwner } from '../services/owner.js';
 import { broadcastPlayerMoved, broadcastToSectorObservers } from '../services/sector-activity.js';
 import { getSectorDrones, resolveSectorId } from '../services/sector-lookup.js';
 import { isInEncounter, leaveEncounter } from '../services/encounter.js';
@@ -23,6 +25,7 @@ import {
     getShipDronesAndMaxInfo,
     getShipDronesAndMaxForUpdate,
     getShipDronesForUpdate,
+    getShipMaxDroneAttack,
 } from '../db/queries/ship.js';
 import { getSectorDbId } from '../db/queries/sector.js';
 import {
@@ -32,6 +35,7 @@ import {
     insertSectorDrones,
     deleteSectorDrones,
     getDeployedDronesByOwner,
+    getSectorDroneOwnerJoin,
 } from '../db/queries/drones.js';
 import { refreshSectorObservation } from '../services/sector-observations.js';
 import { getPlayerClanId, getClanMembers, getClanTotalReputation } from '../db/queries/clan.js';
@@ -235,6 +239,11 @@ export async function serveAttackSectorDrones(
                 throw abort(commandRefusal('notEnoughDrones', { have: shipDrones }));
             }
 
+            const maxDroneAttack = await getShipMaxDroneAttack(playerId, client);
+            if (dronesToAttack > maxDroneAttack) {
+                throw abort(commandRefusal('exceedsMaxDroneAttack', { max: maxDroneAttack }));
+            }
+
             if (!sectorDbId) {
                 throw new Error('Sector not found');
             }
@@ -372,6 +381,38 @@ export async function serveAttackSectorDrones(
             };
         },
     );
+}
+
+export async function serveSurrender(playerId: number): Promise<CommandResult<'Surrender'>> {
+    const player = requireOnlinePlayer(playerId);
+
+    if (!isInEncounter(playerId)) {
+        return commandRefusal('noEncounter');
+    }
+
+    const hostile = await hasEnemyDronesInSector(player.sector, player.universeId, playerId);
+    if (!hostile) {
+        leaveEncounter(playerId);
+        return { outcome: 'encounterOver' };
+    }
+
+    const ownerRow = await getSectorDroneOwnerJoin(player.sectorId);
+    const deltas = await destroyOwnShip(
+        playerId,
+        'surrender',
+        ownerRow ? resolveOwner(ownerRow) : undefined,
+    );
+    if (!deltas) {
+        return commandRefusal('noShip');
+    }
+
+    leaveEncounter(playerId);
+    closeDestroyedSession(playerId, 'Ship destroyed');
+    return {
+        outcome: 'destroyed',
+        expDelta: deltas.experienceDelta,
+        repDelta: deltas.reputationDelta,
+    };
 }
 
 export async function serveRetreatFromDrones(

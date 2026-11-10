@@ -85,6 +85,24 @@ export function shipDestroyDefenderPenalty(args: {
     };
 }
 
+export function surrenderPenalty(args: { repBefore: number; expBefore: number }): CombatDeltas {
+    const expFraction = experienceDeltas.factorsFor.surrenderPenalty_fractionOfSelfExp ?? 0;
+    const repFraction = reputationDeltas.factorsFor.surrenderPenalty_fractionOfSelfAlign ?? 0;
+    return {
+        experienceDelta: -Math.floor(args.expBefore * expFraction),
+        reputationDelta: -Math.round(args.repBefore * repFraction),
+    };
+}
+
+export function selfDestructPenalty(args: { repBefore: number; expBefore: number }): CombatDeltas {
+    const expFraction = experienceDeltas.factorsFor.selfDestructPenalty_fractionOfSelfExp ?? 0;
+    const repFraction = reputationDeltas.factorsFor.selfDestructPenalty_fractionOfSelfAlign ?? 0;
+    return {
+        experienceDelta: -Math.floor(args.expBefore * expFraction),
+        reputationDelta: -Math.round(args.repBefore * repFraction),
+    };
+}
+
 export function pvfigsAttackerDeltas(args: {
     playerDronesLost: number;
     ownerAlign: number;

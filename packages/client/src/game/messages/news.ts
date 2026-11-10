@@ -29,6 +29,9 @@ export const NEWS_EVENT = makeDomain('NEWS_EVENT', {
         "[bc]{attacker}[/bc] destroyed [bc]{victim}[/bc]'s {shipType}!",
     player_ship_destroyed_by_sector_defenses:
         "[bc]{victim}[/bc]'s {shipType} was destroyed by {defense} belonging to {owner}!",
+    player_ship_surrendered:
+        '[bc]{victim}[/bc] surrendered the {shipType} to drones belonging to {owner}!',
+    player_ship_self_destructed: "[bc]{victim}[/bc]'s {shipType} has self-destructed!",
     planet_collision:
         '[bc]{planet}[/bc] collided with [bc]{collidingWith}[/bc] in sector [by]{sector}[/by]!',
     planet_destroyed: '[bc]{destroyer}[/bc] destroyed planet [bc]{planet}[/bc]!',

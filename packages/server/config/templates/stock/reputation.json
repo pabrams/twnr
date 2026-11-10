@@ -19,11 +19,13 @@
   },
   "factorsFor": {
     "pvpCombat_yourFigsLostDivisor": 1000,
-    "pvpCombat_enemyAlignMultiplier": 0.20,
+    "pvpCombat_enemyAlignMultiplier": 0.2,
     "pvfigsCombat_ownerAlignDivisor_mixedColor": 5000,
     "pvfigsCombat_ownerAlignDivisor_sameColor_blueOrNeutral": 10000,
-    "shipDestroyBonus_fractionOfEnemyAlign": 0.50,
-    "shipDestroyPenalty_fractionOfSelfAlign": 0.50,
-    "podBonus_fractionOfEnemyAlign": 0.50
+    "shipDestroyBonus_fractionOfEnemyAlign": 0.5,
+    "shipDestroyPenalty_fractionOfSelfAlign": 0.5,
+    "podBonus_fractionOfEnemyAlign": 0.5,
+    "surrenderPenalty_fractionOfSelfAlign": 0.5,
+    "selfDestructPenalty_fractionOfSelfAlign": 0.5
   }
 }

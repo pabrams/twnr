@@ -82,6 +82,8 @@ const handlers: HandlerMap = {
     [Commands.DeployDrones.reply.name]: combat.deployDrones,
     [Commands.AttackSectorDrones.reply.name]: combat.attackSectorDrones,
     [Commands.RetreatFromDrones.reply.name]: combat.retreatFromDrones,
+    [Commands.Surrender.reply.name]: combat.surrender,
+    [Commands.SelfDestruct.reply.name]: combat.selfDestruct,
     [Events.SectorDronesReported.name]: combat.sectorDronesReported,
     [Events.ShipAttacked.name]: combat.shipAttacked,
     [Events.WeaponsPoweringUp.name]: combat.weaponsPoweringUp,

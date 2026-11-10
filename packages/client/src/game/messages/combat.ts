@@ -11,12 +11,24 @@ export const COMBAT = makeDomain('COMBAT', {
         '[g]You destroyed [by]{destroyed}[/by] enemy drones, [by]{remaining}[/by] remain.[/g]',
     attackShipDestroyed: "[br]You destroyed {name}'s {ship}![/br]",
 
-    droneEncounterHeader: '[br]=== HOSTILE DRONES DETECTED ===[/br]',
-    droneSectorCount: '  [by]Sector drones[/by]: [br]{count}[/br] [by](belong to {owner})[/by]',
-    droneShipCount: '  [by]Your ship drones[/by]: [g]{count}[/g]',
-    droneNoDrones: '[br]You have no drones! You must retreat.[/br]',
+    droneEncounterIntro: '[br]You have to destroy the drones to remain in this sector.[/br]',
+    droneEncounterStatus:
+        '[by]Your drones:[/by] [g]{ship}[/g] [by]vs. theirs:[/by] [br]{sector}[/br]',
+    droneNoDrones: '[br]You have no drones! You must retreat or surrender.[/br]',
     droneEncounterPrompt:
-        '\r\n[mg]Drone encounter[/mg] [mg]([/mg][by]A[/by][mg]/[/mg][by]R[/by][mg])[/mg] [by]?[/by] ',
+        '\r\n[mg]Option?[/mg] [mg]([/mg][by]A[/by][mg],[/mg][by]D[/by][mg],[/mg][by]I[/by][mg],[/mg][by]R[/by][mg],[/mg][by]S[/by][mg],[/mg][by]?[/by][mg])[/mg] [mg][[/mg][by]?[/by][mg]][/mg] ',
 
-    droneAttackQtyPrompt: '\r\n[c]How many drones to send?[/c] ',
+    droneRoundLost: '[g]You lost [by]{lost}[/by] drone(s).[/g]',
+    droneRoundDestroyed: '[g]You destroyed [by]{destroyed}[/by] enemy drones.[/g]',
+    droneRoundVictory: '[bg]You destroyed all the drones.[/bg]',
+
+    surrenderDronesLeft: '[br]You still have some drones left![/br]',
+    surrenderConfirm:
+        '[by]Are you sure you want to surrender?[/by] [mg]([/mg][by]Y[/by]/[by]N[/by][mg])[/mg] [mg][[/mg][by]N[/by][mg]][/mg][by]:[/by] ',
+    surrendered: '[br]You surrender. Your ship is forfeit.[/br]',
+    encounterOver: '[g]The hostile drones are gone.[/g]',
+
+    selfDestructConfirm:
+        '[by]Are you sure you want to self-destruct?[/by] [mg]([/mg][by]Y[/by]/[by]N[/by][mg])[/mg] [mg][[/mg][by]N[/by][mg]][/mg][by]:[/by] ',
+    selfDestructed: '[br]Your ship explodes in a brilliant flash.[/br]',
 });

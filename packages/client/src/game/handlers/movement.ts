@@ -49,7 +49,7 @@ export function showEncounterArrival(
         ctx.autopilot.paused = true;
         ctx.io.term.writeln(render(EVENT.autopilotDisengaged));
     }
-    showDroneEncounter(ctx, msg.sectorDrones?.quantity ?? 0, msg.ownerName, msg.shipDrones);
+    showDroneEncounter(ctx, msg.sectorDrones?.quantity ?? 0, msg.shipDrones);
     openEncounterMenu(ctx);
 }
 
