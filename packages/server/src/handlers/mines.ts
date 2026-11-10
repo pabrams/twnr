@@ -2,6 +2,7 @@ import { Events } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
 import { requireOnlinePlayer } from '../state/players.js';
 import { broadcastToSectorObservers } from '../services/sector-activity.js';
+import { notifyDefenseOwners } from '../services/defense-owners.js';
 import { refreshSectorObservation } from '../services/sector-observations.js';
 import { ownershipFrom } from '../services/owner-format.js';
 
@@ -270,10 +271,37 @@ export async function serveMineDisruptor(
 
             await decrementShipHardwareByName(playerId, 'mine_disruptor', client);
 
-            return { removed, remaining };
+            return {
+                removed,
+                remaining,
+                ownerPlayerId: mineRow?.owner_player_id ?? null,
+                ownerClanId: mineRow?.owner_clan_id ?? null,
+            };
         },
         async (result) => {
             await refreshSectorObservation(playerId, targetSectorDbId);
+            if (result.removed > 0) {
+                await notifyDefenseOwners({
+                    ownerPlayerId: result.ownerPlayerId,
+                    ownerClanId: result.ownerClanId,
+                    excludePlayerId: playerId,
+                    event: {
+                        type: Events.SectorMinesReported.name,
+                        event: 'disrupted',
+                        sector: targetSector,
+                        minesLost: result.removed,
+                        minesRemaining: result.remaining,
+                        intruderName: player.name,
+                    },
+                    mailSubject: 'Deployed Mines',
+                    mails: [
+                        {
+                            kind: 'mines_disrupted',
+                            body: `Report Sector ${targetSector}: ${player.name} disrupted ${result.removed} of your mines. ${result.remaining} remain.`,
+                        },
+                    ],
+                });
+            }
             return {
                 outcome: 'ok',
                 targetSector,

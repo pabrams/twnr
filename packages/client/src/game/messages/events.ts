@@ -38,6 +38,14 @@ export const EVENT = makeDomain('EVENT', {
         '[br]Alert:[/br] [bm]{intruder}[/bm] destroyed [by]{lost}[/by] of your drones in sector [bc]{sector}[/bc]!',
     alertDestroyed:
         '[br]Alert:[/br] [bm]{intruder}[/bm] destroyed all your drones in sector [bc]{sector}[/bc]!',
+    alertRetreated:
+        '[by]Alert:[/by] Drones in sector [bc]{sector}[/bc] report [bm]{intruder}[/bm] retreated from the sector.',
+    alertMinesDetonated:
+        '[by]Alert:[/by] [bm]{intruder}[/bm] hit [by]{lost}[/by] of your mines in sector [bc]{sector}[/bc]. [by]{remaining}[/by] remain.',
+    alertMinesDetonatedKill:
+        '[br]Alert:[/br] [bm]{intruder}[/bm] hit [by]{lost}[/by] of your mines in sector [bc]{sector}[/bc] and was destroyed! [by]{remaining}[/by] remain.',
+    alertMinesDisrupted:
+        '[br]Alert:[/br] [bm]{intruder}[/bm] disrupted [by]{lost}[/by] of your mines in sector [bc]{sector}[/bc]. [by]{remaining}[/by] remain.',
 
     alertShipAttacked:
         '[br]Alert:[/br] [bm]{attacker}[/bm] attacked your ship! You lost [by]{shields}[/by] shield(s) and [by]{drones}[/by] drone(s).',

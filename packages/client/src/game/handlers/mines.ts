@@ -116,3 +116,25 @@ export const seekerMinePickedUp: EventHandler<'SeekerMinePickedUp', MinesContext
         render(EVENT.limpetLatched, { target: msg.targetOwnerName, sector: msg.sector }),
     );
 };
+
+export const sectorMinesReported: EventHandler<'SectorMinesReported', MinesContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln('');
+    const tpl =
+        msg.event === 'disrupted'
+            ? EVENT.alertMinesDisrupted
+            : msg.victimDestroyed
+              ? EVENT.alertMinesDetonatedKill
+              : EVENT.alertMinesDetonated;
+    ctx.io.term.writeln(
+        render(tpl, {
+            intruder: msg.intruderName,
+            sector: msg.sector,
+            lost: msg.minesLost,
+            remaining: msg.minesRemaining,
+        }),
+    );
+    refreshMinimap(ctx);
+};

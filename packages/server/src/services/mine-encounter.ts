@@ -1,7 +1,6 @@
 import { Events } from '@twnr/shared';
 import { onlinePlayers } from '../state/players.js';
-import { sendEnvelope, broadcastEnvelope } from '../state/messaging.js';
-import { getClanMembers } from '../db/queries/clan.js';
+import { sendEnvelope } from '../state/messaging.js';
 import { withTransaction } from '../db/index.js';
 import {
     getSectorMineForUpdate,
@@ -20,6 +19,8 @@ import {
 import { getPlayerClanId } from '../db/queries/clan.js';
 import { getPlayerShipId } from '../db/queries/player.js';
 import { isFriendlyOwner, resolveOwner } from './owner.js';
+import { notifyDefenseOwners } from './defense-owners.js';
+import { insertSystemMemo } from '../db/queries/message.js';
 import { recordGameEvent } from './game-events.js';
 
 function rollPercent(pct: number): boolean {
@@ -67,7 +68,16 @@ export async function resolveProximityMines(playerId: number): Promise<Proximity
 
         const shipState = await getShipDefensesForUpdate(playerId, client);
         if (!shipState) {
-            return { detonations, damage: 0, shieldsLost: 0, dronesLost: 0, destroyed: false };
+            return {
+                detonations,
+                damage: 0,
+                shieldsLost: 0,
+                dronesLost: 0,
+                destroyed: false,
+                minesRemaining: Math.max(0, remaining),
+                ownerPlayerId: mineRow.owner_player_id,
+                ownerClanId: mineRow.owner_clan_id,
+            };
         }
         const damage = detonations * settings.proximity_mine_damage;
         let remainingDamage = damage;
@@ -100,7 +110,16 @@ export async function resolveProximityMines(playerId: number): Promise<Proximity
             await setShipDronesAndShields(playerId, newDrones, newShields, client);
         }
 
-        return { detonations, damage, shieldsLost, dronesLost, destroyed };
+        return {
+            detonations,
+            damage,
+            shieldsLost,
+            dronesLost,
+            destroyed,
+            minesRemaining: Math.max(0, remaining),
+            ownerPlayerId: mineRow.owner_player_id,
+            ownerClanId: mineRow.owner_clan_id,
+        };
     });
 
     if (!result) return null;
@@ -113,6 +132,37 @@ export async function resolveProximityMines(playerId: number): Promise<Proximity
         dronesLost: result.dronesLost,
         destroyed: result.destroyed,
     });
+
+    const victimBody = result.destroyed
+        ? `You hit ${result.detonations} proximity mine(s) in sector ${player.sector}. Your ship was destroyed.`
+        : `You hit ${result.detonations} proximity mine(s) in sector ${player.sector}. You lost ${result.dronesLost} drone(s) and ${result.shieldsLost} shield(s).`;
+    await insertSystemMemo(
+        playerId,
+        'Mine Field',
+        result.destroyed ? 'mine_destroyed' : 'mine_hit',
+        victimBody,
+    );
+
+    const ownerBody = result.destroyed
+        ? `Report Sector ${player.sector}: ${player.name} hit ${result.detonations} of your mines and was destroyed. ${result.minesRemaining} remain.`
+        : `Report Sector ${player.sector}: ${player.name} hit ${result.detonations} of your mines. ${result.minesRemaining} remain.`;
+    await notifyDefenseOwners({
+        ownerPlayerId: result.ownerPlayerId,
+        ownerClanId: result.ownerClanId,
+        excludePlayerId: playerId,
+        event: {
+            type: Events.SectorMinesReported.name,
+            event: 'detonated',
+            sector: player.sector,
+            minesLost: result.detonations,
+            minesRemaining: result.minesRemaining,
+            intruderName: player.name,
+            victimDestroyed: result.destroyed,
+        },
+        mailSubject: 'Deployed Mines',
+        mails: [{ kind: 'mines_detonated', body: ownerBody }],
+    });
+
     return result;
 }
 
@@ -174,37 +224,19 @@ export async function resolveSeekerMines(playerId: number): Promise<{
         });
     }
 
-    const alert = {
-        type: Events.SeekerMinePickedUp.name,
-        sector: player.sector,
-        targetShipName: 'unknown',
-        targetOwnerName: player.name,
-    };
-    if (outcome.newOwnerPlayerId !== null) {
-        sendEnvelope(outcome.newOwnerPlayerId, alert);
-    } else if (outcome.newOwnerClanId !== null) {
-        const members = await getClanMembers(outcome.newOwnerClanId);
-        broadcastEnvelope(
-            alert,
-            members.map((m) => m.id),
-        );
-    }
-
-    const { insertSystemMemo } = await import('../db/queries/message.js');
-    const activationBody = `Limpet mine in ${player.sector} activated.`;
-    if (outcome.newOwnerPlayerId !== null) {
-        await insertSystemMemo(
-            outcome.newOwnerPlayerId,
-            'Deployed Drones',
-            'limpet_activated',
-            activationBody,
-        );
-    } else if (outcome.newOwnerClanId !== null) {
-        const members = await getClanMembers(outcome.newOwnerClanId);
-        for (const m of members) {
-            await insertSystemMemo(m.id, 'Deployed Drones', 'limpet_activated', activationBody);
-        }
-    }
+    await notifyDefenseOwners({
+        ownerPlayerId: outcome.newOwnerPlayerId,
+        ownerClanId: outcome.newOwnerClanId,
+        excludePlayerId: playerId,
+        event: {
+            type: Events.SeekerMinePickedUp.name,
+            sector: player.sector,
+            targetShipName: 'unknown',
+            targetOwnerName: player.name,
+        },
+        mailSubject: 'Deployed Mines',
+        mails: [{ kind: 'limpet_activated', body: `Limpet mine in ${player.sector} activated.` }],
+    });
 
     return outcome;
 }

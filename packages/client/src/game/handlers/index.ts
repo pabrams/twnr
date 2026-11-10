@@ -113,6 +113,7 @@ const handlers: HandlerMap = {
     [Events.ProximityMineHit.name]: mines.proximityMineHit,
     [Events.SeekerMineAttached.name]: mines.seekerMineAttached,
     [Events.SeekerMinePickedUp.name]: mines.seekerMinePickedUp,
+    [Events.SectorMinesReported.name]: mines.sectorMinesReported,
 
     [Events.MailReceived.name]: mail.mailReceived,
     [Events.ClanMemoReceived.name]: mail.clanMemoReceived,

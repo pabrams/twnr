@@ -1,13 +1,13 @@
 import { Events } from '@twnr/shared';
-import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
-import { sendEnvelope, closeDestroyedSession } from '../state/messaging.js';
+import { requireOnlinePlayer } from '../state/players.js';
+import { closeDestroyedSession } from '../state/messaging.js';
 import { resolveMinesOnEntry } from './mine-encounter.js';
 import { refreshSectorObservation } from './sector-observations.js';
 import { buildSectorDisplayData } from './sector-display.js';
 import { enterEncounter } from './encounter.js';
-import { hasEnemyDronesInSector } from '../db/queries/drones.js';
+import { hasEnemyDronesInSector, getSectorDroneOwnerJoin } from '../db/queries/drones.js';
 import { getShipDrones } from '../db/queries/ship.js';
-import { insertSystemMemo } from '../db/queries/message.js';
+import { notifyDefenseOwners } from './defense-owners.js';
 
 type SectorData = Awaited<ReturnType<typeof buildSectorDisplayData>>;
 
@@ -57,26 +57,33 @@ export async function arriveInSector(playerId: number): Promise<Arrival> {
               ? `#${ownership.clanNumber} ${ownership.name}`
               : 'Rogue';
 
-    const ownerId = sectorData.sectorDrones.ownerId;
-    if (ownerId != null) {
-        const owner = onlinePlayers[ownerId];
-        if (owner && owner.ws.readyState === 1) {
-            sendEnvelope(ownerId, {
-                type: Events.SectorDronesReported.name,
-                event: 'intrusion',
-                sector: player.sector,
-                dronesLost: 0,
-                dronesRemaining: sectorData.sectorDrones.quantity,
-                intruderName: player.name,
-            });
-        }
-        await insertSystemMemo(
-            ownerId,
-            'Deployed Drones',
-            'drones_intrusion',
-            `Report Sector ${player.sector}: ${player.name} entered sector.`,
-        );
-    }
+    const ownerRow = await getSectorDroneOwnerJoin(player.sectorId);
+    await notifyDefenseOwners({
+        ownerPlayerId: ownerRow?.owner_player_id ?? null,
+        ownerClanId: ownerRow?.owner_clan_id ?? null,
+        excludePlayerId: playerId,
+        event: {
+            type: Events.SectorDronesReported.name,
+            event: 'intrusion',
+            sector: player.sector,
+            dronesLost: 0,
+            dronesRemaining: sectorData.sectorDrones.quantity,
+            intruderName: player.name,
+        },
+        mailSubject: 'Deployed Drones',
+        mails: [
+            {
+                kind: 'drones_intrusion',
+                body: `Report Sector ${player.sector}: ${player.name} entered sector.`,
+            },
+        ],
+    });
 
-    return { kind: 'encounter', sectorData, ownerId, ownerName, shipDrones };
+    return {
+        kind: 'encounter',
+        sectorData,
+        ownerId: sectorData.sectorDrones.ownerId,
+        ownerName,
+        shipDrones,
+    };
 }

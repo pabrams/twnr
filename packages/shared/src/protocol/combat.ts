@@ -43,11 +43,20 @@ export const TrackedSeekerMineEntrySchema = z.object({
 export type TrackedSeekerMineEntry = z.infer<typeof TrackedSeekerMineEntrySchema>;
 
 export const SectorDronesReported = defineEvent('sectorDronesReported', {
-    event: z.enum(['intrusion', 'attacked', 'destroyed']),
+    event: z.enum(['intrusion', 'attacked', 'destroyed', 'retreated']),
     sector: Int,
     dronesLost: Num,
     dronesRemaining: Num,
     intruderName: Str,
+});
+
+export const SectorMinesReported = defineEvent('sectorMinesReported', {
+    event: z.enum(['detonated', 'disrupted']),
+    sector: Int,
+    minesLost: Num,
+    minesRemaining: Num,
+    intruderName: Str,
+    victimDestroyed: Bool.optional(),
 });
 
 export const ShipAttacked = defineEvent('shipAttacked', {

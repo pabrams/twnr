@@ -175,6 +175,7 @@ export async function getSectorDroneOwnerJoin(
           owner_player_name: string | null;
           owner_clan_name: string | null;
           owner_clan_number: number | null;
+          quantity: number;
       }
     | undefined
 > {
@@ -184,8 +185,9 @@ export async function getSectorDroneOwnerJoin(
         owner_player_name: string | null;
         owner_clan_name: string | null;
         owner_clan_number: number | null;
+        quantity: number;
     }>(
-        `SELECT sf.owner_player_id, sf.owner_clan_id,
+        `SELECT sf.owner_player_id, sf.owner_clan_id, sf.quantity,
                 p.name AS owner_player_name,
                 c.name AS owner_clan_name,
                 c.universe_clan_number AS owner_clan_number

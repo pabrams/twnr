@@ -202,6 +202,7 @@ export const Events = {
     SeekerMinePickedUp: movement.SeekerMinePickedUp,
     PlanetDestroyed: planet.PlanetDestroyed,
     SectorDronesReported: combat.SectorDronesReported,
+    SectorMinesReported: combat.SectorMinesReported,
     ShipAttacked: combat.ShipAttacked,
     WeaponsPoweringUp: combat.WeaponsPoweringUp,
     DroneWaveLaunched: combat.DroneWaveLaunched,

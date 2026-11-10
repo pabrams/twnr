@@ -205,16 +205,32 @@ describe('Arrival pipeline', () => {
 
       await placeDrones(1, { playerId: enemy.id }, 4);
       const before = await turnsOf(p.id);
-      const intrusionOnRetreat = waitForMsg(wsE, Events.SectorDronesReported.name);
+      const alerts = [];
+      const bothAlerts = new Promise((resolve) => {
+        const h = (data) => {
+          const raw = JSON.parse(data.toString());
+          const m = raw.payload ?? raw;
+          if (m.type === Events.SectorDronesReported.name) {
+            alerts.push(m);
+            if (alerts.length === 2) {
+              wsE.removeListener('message', h);
+              resolve();
+            }
+          }
+        };
+        wsE.on('message', h);
+      });
       const retreat = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
       assert.equal(retreat.outcome, 'encounter');
       assert.equal(retreat.sector, 1);
       assert.equal(retreat.retreatSector, target);
       assert.ok(retreat.turnsUsed > 0, 'retreat must cost turns');
       assert.equal(await turnsOf(p.id), before - retreat.turnsUsed);
-      const alert = await intrusionOnRetreat;
-      assert.equal(alert.event, 'intrusion');
-      assert.equal(alert.sector, 1);
+      await bothAlerts;
+      assert.equal(alerts[0].event, 'retreated');
+      assert.equal(alerts[0].sector, target);
+      assert.equal(alerts[1].event, 'intrusion');
+      assert.equal(alerts[1].sector, 1);
 
       const blocked = await wsRequest(ws, { type: Commands.DeployDronesInfo.name }, Commands.DeployDronesInfo.reply.name);
       assert.equal(blocked.outcome, 'refused');
@@ -499,6 +515,174 @@ describe('Encounter persistence and command gate', () => {
     } finally {
       if (target) await clearDrones(target);
       if (ws) await closeWS(ws);
+    }
+  });
+});
+
+describe('Owner notifications', () => {
+  async function memosFor(playerId, kind) {
+    const res = await pool.query(
+      'SELECT kind, body FROM messages WHERE recipient_player_id = $1 AND kind = $2 ORDER BY id',
+      [playerId, kind],
+    );
+    return res.rows;
+  }
+
+  it('notifies clan members (live and mail) when an enemy warps into clan drones', async () => {
+    const intruder = await createPlayer(`own_in_${Date.now()}`, 1, 10);
+    const leader = await createPlayer(`own_lead_${Date.now()}`, 3);
+    const member = await createPlayer(`own_mem_${Date.now()}`, 3);
+    const clan = await pool.query(
+      `INSERT INTO clans (universe_clan_number, name, password_hash, leader_id, universe_id)
+       VALUES ((SELECT COALESCE(MAX(universe_clan_number), 0) + 1 FROM clans WHERE universe_id = $1), $2, 'x', $3, $1)
+       RETURNING id`,
+      [UNIVERSE_ID, `own_clan_${Date.now()}`, leader.id],
+    );
+    const clanId = clan.rows[0].id;
+    await pool.query('UPDATE players SET clan_id = $1 WHERE id = ANY($2)', [clanId, [leader.id, member.id]]);
+
+    const { ws, ready } = await connectWS({ token: intruder.token, universeId: UNIVERSE_ID });
+    const { ws: wsM, ready: readyM } = await connectWS({ token: member.token, universeId: UNIVERSE_ID });
+    await ready;
+    await readyM;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { clanId }, 4);
+
+      const alert = waitForMsg(wsM, Events.SectorDronesReported.name);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+      const msg = await alert;
+      assert.equal(msg.event, 'intrusion');
+      assert.equal(msg.sector, target);
+
+      const leaderMail = await memosFor(leader.id, 'drones_intrusion');
+      const memberMail = await memosFor(member.id, 'drones_intrusion');
+      assert.equal(leaderMail.length, 1);
+      assert.equal(memberMail.length, 1);
+    } finally {
+      if (target) await clearDrones(target);
+      await closeWS(ws);
+      await closeWS(wsM);
+    }
+  });
+
+  it('notifies the drone owner when the intruder retreats', async () => {
+    const intruder = await createPlayer(`ret_in_${Date.now()}`, 1, 10);
+    const owner = await createPlayer(`ret_own_${Date.now()}`, 3);
+    const { ws, ready } = await connectWS({ token: intruder.token, universeId: UNIVERSE_ID });
+    const { ws: wsO, ready: readyO } = await connectWS({ token: owner.token, universeId: UNIVERSE_ID });
+    await ready;
+    await readyO;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await placeDrones(target, { playerId: owner.id }, 4);
+      const intrusion = waitForMsg(wsO, Events.SectorDronesReported.name);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'encounter');
+      await intrusion;
+
+      const alert = waitForMsg(wsO, Events.SectorDronesReported.name);
+      const retreat = await wsRequest(ws, { type: Commands.RetreatFromDrones.name }, Commands.RetreatFromDrones.reply.name);
+      assert.equal(retreat.outcome, 'ok');
+      const msg = await alert;
+      assert.equal(msg.event, 'retreated');
+      assert.equal(msg.sector, target);
+      assert.equal(msg.dronesRemaining, 4);
+
+      const mail = await memosFor(owner.id, 'drones_retreat');
+      assert.equal(mail.length, 1);
+      assert.match(mail[0].body, /retreated from your drones/);
+    } finally {
+      if (target) await clearDrones(target);
+      await closeWS(ws);
+      await closeWS(wsO);
+    }
+  });
+
+  it('mails the victim and alerts the mine owner on a proximity detonation', async () => {
+    await pool.query('UPDATE universe_settings SET proximity_detonation_pct = 100 WHERE universe_id = $1', [UNIVERSE_ID]);
+    const victim = await createPlayer(`det_v_${Date.now()}`, 1, 150);
+    const owner = await createPlayer(`det_o_${Date.now()}`, 3);
+    const { ws, ready } = await connectWS({ token: victim.token, universeId: UNIVERSE_ID });
+    const { ws: wsO, ready: readyO } = await connectWS({ token: owner.token, universeId: UNIVERSE_ID });
+    await ready;
+    await readyO;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await pool.query(
+        `INSERT INTO sector_mines (sector_id, mine_type, quantity, owner_player_id)
+         VALUES ($1, 'proximity', 1, $2)
+         ON CONFLICT (sector_id, mine_type) DO UPDATE SET quantity = 1, owner_player_id = $2, owner_clan_id = NULL`,
+        [await sectorDbId(target), owner.id],
+      );
+
+      const alert = waitForMsg(wsO, Events.SectorMinesReported.name);
+      const moved = await wsRequest(ws, { type: Commands.Move.name, sector: target }, Commands.Move.reply.name);
+      assert.equal(moved.outcome, 'success');
+      const msg = await alert;
+      assert.equal(msg.event, 'detonated');
+      assert.equal(msg.minesLost, 1);
+      assert.equal(msg.minesRemaining, 0);
+      assert.equal(msg.victimDestroyed, false);
+
+      const victimMail = await memosFor(victim.id, 'mine_hit');
+      assert.equal(victimMail.length, 1);
+      assert.match(victimMail[0].body, /You lost 100 drone\(s\)/);
+      const ownerMail = await memosFor(owner.id, 'mines_detonated');
+      assert.equal(ownerMail.length, 1);
+    } finally {
+      await pool.query('UPDATE universe_settings SET proximity_detonation_pct = 50 WHERE universe_id = $1', [UNIVERSE_ID]);
+      if (target) {
+        await pool.query('DELETE FROM sector_mines WHERE sector_id = $1', [await sectorDbId(target)]);
+      }
+      await closeWS(ws);
+      await closeWS(wsO);
+    }
+  });
+
+  it('alerts the mine owner when a disruptor clears their mines', async () => {
+    const actor = await createPlayer(`dis_a_${Date.now()}`, 1, 10);
+    const owner = await createPlayer(`dis_o_${Date.now()}`, 3);
+    await pool.query(
+      `INSERT INTO ship_hardware (ship_id, hardware_item_id, quantity)
+       SELECT p.ship_id, hi.id, 2 FROM players p, hardware_item hi
+       WHERE p.id = $1 AND hi.name = 'mine_disruptor'`,
+      [actor.id],
+    );
+    const { ws, ready } = await connectWS({ token: actor.token, universeId: UNIVERSE_ID });
+    const { ws: wsO, ready: readyO } = await connectWS({ token: owner.token, universeId: UNIVERSE_ID });
+    await ready;
+    await readyO;
+    let target;
+    try {
+      target = await emptyNeighbourOf(ws);
+      await pool.query(
+        `INSERT INTO sector_mines (sector_id, mine_type, quantity, owner_player_id)
+         VALUES ($1, 'proximity', 5, $2)
+         ON CONFLICT (sector_id, mine_type) DO UPDATE SET quantity = 5, owner_player_id = $2, owner_clan_id = NULL`,
+        [await sectorDbId(target), owner.id],
+      );
+
+      const alert = waitForMsg(wsO, Events.SectorMinesReported.name);
+      const res = await wsRequest(ws, { type: Commands.MineDisruptor.name, targetSector: target }, Commands.MineDisruptor.reply.name);
+      assert.equal(res.outcome, 'ok');
+      assert.ok(res.minesDisrupted > 0);
+      const msg = await alert;
+      assert.equal(msg.event, 'disrupted');
+      assert.equal(msg.minesLost, res.minesDisrupted);
+
+      const mail = await memosFor(owner.id, 'mines_disrupted');
+      assert.equal(mail.length, 1);
+    } finally {
+      if (target) {
+        await pool.query('DELETE FROM sector_mines WHERE sector_id = $1', [await sectorDbId(target)]);
+      }
+      await closeWS(ws);
+      await closeWS(wsO);
     }
   });
 });

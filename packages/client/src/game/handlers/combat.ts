@@ -183,7 +183,9 @@ export const sectorDronesReported: EventHandler<'SectorDronesReported', CombatCo
               ? EVENT.alertAttacked
               : msg.event === 'destroyed'
                 ? EVENT.alertDestroyed
-                : null;
+                : msg.event === 'retreated'
+                  ? EVENT.alertRetreated
+                  : null;
     if (tpl) {
         const vars: Record<string, unknown> = {
             intruder: msg.intruderName,
