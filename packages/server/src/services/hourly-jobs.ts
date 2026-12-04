@@ -17,7 +17,6 @@ import { cleanupExpiredGuests } from './guest-cleanup.js';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
-/** Grant rule must stay in sync with packages/server/scripts/grant-turns.js. */
 export async function runGrantTurns(): Promise<number> {
     return withTransaction(async (client) => {
         const universes = await listTurnEnabledUniverses(client);
