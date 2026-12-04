@@ -116,7 +116,7 @@ export async function incrementShipHardwareQuantity(
     await db.query(
         `INSERT INTO ship_hardware (ship_id, hardware_item_id, quantity)
          VALUES ($1, $2, $3)
-         ON CONFLICT (ship_id, hardware_item_id) DO UPDATE SET quantity = ship_hardware.quantity + $3`,
+         ON CONFLICT (ship_id, hardware_item_id) DO UPDATE SET quantity = ship_hardware.quantity + EXCLUDED.quantity`,
         [shipId, hardwareItemId, additionalQty],
     );
 }
@@ -129,7 +129,7 @@ export async function setShipHardwareInstalled(
     await db.query(
         `INSERT INTO ship_hardware (ship_id, hardware_item_id, quantity)
          VALUES ($1, $2, 1)
-         ON CONFLICT (ship_id, hardware_item_id) DO UPDATE SET quantity = 1`,
+         ON CONFLICT (ship_id, hardware_item_id) DO UPDATE SET quantity = EXCLUDED.quantity`,
         [shipId, hardwareItemId],
     );
 }

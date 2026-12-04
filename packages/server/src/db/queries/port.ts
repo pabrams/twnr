@@ -171,10 +171,13 @@ export async function ensureSpecialPort(
          VALUES ($1, (SELECT 'Port ' || sector_number FROM sectors WHERE id = $1),
                  $2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
          ON CONFLICT (sector_id) DO UPDATE
-         SET class = $2,
-             fuel = 0, fuel_max = 0, fuel_prod = 0, fuel_mcic = 0,
-             organics = 0, org_max = 0, org_prod = 0, org_mcic = 0,
-             equipment = 0, equ_max = 0, equ_prod = 0, equ_mcic = 0`,
+         SET class = EXCLUDED.class,
+             fuel = EXCLUDED.fuel, fuel_max = EXCLUDED.fuel_max,
+             fuel_prod = EXCLUDED.fuel_prod, fuel_mcic = EXCLUDED.fuel_mcic,
+             organics = EXCLUDED.organics, org_max = EXCLUDED.org_max,
+             org_prod = EXCLUDED.org_prod, org_mcic = EXCLUDED.org_mcic,
+             equipment = EXCLUDED.equipment, equ_max = EXCLUDED.equ_max,
+             equ_prod = EXCLUDED.equ_prod, equ_mcic = EXCLUDED.equ_mcic`,
         [sectorId, portClass],
     );
 }
