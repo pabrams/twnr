@@ -1,7 +1,7 @@
 import { getPlayerClanId } from '../db/queries/clan.js';
 import { getSectorDroneOwners } from '../db/queries/drones.js';
 import { getSectorMineOwners } from '../db/queries/mines.js';
-import { upsertSectorObservation, listSectorObservationRows } from '../db/queries/observations.js';
+import { recordSectorDefenseFlags, listSectorObservationRows } from '../db/queries/observations.js';
 
 export type SectorObservationFlags = {
     friendlyDrones: boolean;
@@ -56,7 +56,7 @@ export async function writeSectorObservation(
     sectorId: number,
     flags: SectorObservationFlags,
 ): Promise<void> {
-    await upsertSectorObservation(playerId, sectorId, {
+    await recordSectorDefenseFlags(playerId, sectorId, {
         friendly_drones: flags.friendlyDrones,
         enemy_drones: flags.enemyDrones,
         friendly_prox_mines: flags.friendlyProxMines,

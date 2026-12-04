@@ -107,7 +107,7 @@ export async function getShipHardwareCapacityForUpdate(
     return res.rows[0];
 }
 
-export async function upsertShipHardwareQuantity(
+export async function incrementShipHardwareQuantity(
     shipId: number,
     hardwareItemId: number,
     additionalQty: number,

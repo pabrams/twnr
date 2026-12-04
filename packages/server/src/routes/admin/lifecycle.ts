@@ -27,7 +27,7 @@ import {
 import {
     countPortsInUniverse,
     insertGeneratedPort,
-    upsertSpecialPort,
+    ensureSpecialPort,
 } from '../../db/queries/port.js';
 import { insertUnownedPlanet, setEarthColonists } from '../../db/queries/planet.js';
 import { invalidateGraphCache } from '../../state/graph-cache.js';
@@ -163,12 +163,12 @@ export function createAdminLifecycleRoutes(
                 }
 
                 const sector1Id = sectorIdMap.get(1)!;
-                await upsertSpecialPort(sector1Id, 0, client);
+                await ensureSpecialPort(sector1Id, 0, client);
 
                 for (const extraId of result.extraClassZeroSectorIds) {
                     const extraDbId = sectorIdMap.get(extraId);
                     if (extraDbId !== undefined) {
-                        await upsertSpecialPort(extraDbId, 0, client);
+                        await ensureSpecialPort(extraDbId, 0, client);
                     }
                 }
 
@@ -176,7 +176,7 @@ export function createAdminLifecycleRoutes(
                 if (starbaseSectorNumber !== null) {
                     const starbaseSectorDbId = sectorIdMap.get(starbaseSectorNumber);
                     if (starbaseSectorDbId !== undefined) {
-                        await upsertSpecialPort(starbaseSectorDbId, 9, client);
+                        await ensureSpecialPort(starbaseSectorDbId, 9, client);
                     }
                 }
 

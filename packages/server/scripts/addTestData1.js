@@ -31,7 +31,7 @@ import {
     getEarthStartingColonistsForUniverse,
 } from '../dist/db/queries/universe.js';
 import { insertSector, insertWarp, getStarbaseSectorNumber } from '../dist/db/queries/sector.js';
-import { insertGeneratedPort, upsertSpecialPort } from '../dist/db/queries/port.js';
+import { insertGeneratedPort, ensureSpecialPort } from '../dist/db/queries/port.js';
 import { insertUnownedPlanet, setEarthColonists } from '../dist/db/queries/planet.js';
 import { createUser } from '../dist/db/queries/user.js';
 import { insertPlayer, setPlayerShipId } from '../dist/db/queries/player.js';
@@ -101,17 +101,17 @@ async function main() {
             );
         }
         const sector1Id = sectorIdMap.get(1);
-        await upsertSpecialPort(sector1Id, 0, client);
+        await ensureSpecialPort(sector1Id, 0, client);
         for (const extraId of result.extraClassZeroSectorIds) {
             const extraDbId = sectorIdMap.get(extraId);
             if (extraDbId !== undefined) {
-                await upsertSpecialPort(extraDbId, 0, client);
+                await ensureSpecialPort(extraDbId, 0, client);
             }
         }
         const starbaseSectorNumber = await getStarbaseSectorNumber(universeId, client);
         if (starbaseSectorNumber !== null) {
             const sbDbId = sectorIdMap.get(starbaseSectorNumber);
-            if (sbDbId !== undefined) await upsertSpecialPort(sbDbId, 9, client);
+            if (sbDbId !== undefined) await ensureSpecialPort(sbDbId, 9, client);
         }
         for (const p of result.planets) {
             const sDbId = sectorIdMap.get(p.sector);

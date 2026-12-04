@@ -9,7 +9,7 @@ const COLONIST_COLUMN: Record<'fuel' | 'organics' | 'equipment', string> = {
 };
 export type ColonistCommodity = keyof typeof COLONIST_COLUMN;
 
-export async function upsertEarthPlanet(sectorDbId: number, db: Queryable = pool): Promise<void> {
+export async function ensureEarthPlanet(sectorDbId: number, db: Queryable = pool): Promise<void> {
     await db.query(
         `INSERT INTO planets (sector_id, universe_id, universe_planet_number, name, type)
          SELECT s.id, s.universe_id,
@@ -208,7 +208,7 @@ export async function getPlanetColonistsForUpdate(
     return res.rows[0]?.available;
 }
 
-export async function updatePlanetColonists(
+export async function adjustPlanetColonists(
     planetId: number,
     commodity: ColonistCommodity,
     delta: number,
@@ -282,7 +282,7 @@ export async function getPlanetCommodityForUpdate(
     return res.rows[0]?.available;
 }
 
-export async function updatePlanetCommodity(
+export async function adjustPlanetCommodity(
     planetId: number,
     commodity: PlanetCommodity,
     delta: number,

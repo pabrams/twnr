@@ -42,7 +42,7 @@ import {
     getHardwareItemByName,
     getShipHardwareCapacityForUpdate,
     decrementShipHardwareQuantity,
-    upsertShipHardwareQuantity,
+    incrementShipHardwareQuantity,
 } from '../db/queries/hardware.js';
 import { type CommandResult, type Abort, commandRefusal, mutateAndReply } from './command.js';
 
@@ -421,7 +421,7 @@ async function transferMines(
 
     await decrementShipHardwareQuantity(senderRow.ship_id, hwId, quantity, client);
     if (deliveredQty > 0) {
-        await upsertShipHardwareQuantity(targetRow.ship_id, hwId, deliveredQty, client);
+        await incrementShipHardwareQuantity(targetRow.ship_id, hwId, deliveredQty, client);
     }
     return deliveredQty;
 }

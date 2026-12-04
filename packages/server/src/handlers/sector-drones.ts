@@ -31,8 +31,8 @@ import {
 import { getSectorDbId } from '../db/queries/sector.js';
 import {
     getSectorDronesRowForUpdate,
-    updateSectorDroneQuantity,
-    updateSectorDroneOwnerAndQuantity,
+    setSectorDroneQuantity,
+    setSectorDroneOwnerAndQuantity,
     insertSectorDrones,
     deleteSectorDrones,
     getDeployedDronesByOwner,
@@ -174,7 +174,7 @@ export async function serveDeployDrones(
         if (target === 0 && existing) {
             await deleteSectorDrones(sectorDbId, client);
         } else if (existing && ownershipConverting) {
-            await updateSectorDroneOwnerAndQuantity(
+            await setSectorDroneOwnerAndQuantity(
                 sectorDbId,
                 ownerPlayerArg,
                 ownerClanArg,
@@ -182,7 +182,7 @@ export async function serveDeployDrones(
                 client,
             );
         } else if (existing) {
-            await updateSectorDroneQuantity(sectorDbId, target, client);
+            await setSectorDroneQuantity(sectorDbId, target, client);
         } else if (target > 0) {
             await insertSectorDrones(sectorDbId, ownerPlayerArg, ownerClanArg, target, client);
         }
@@ -277,7 +277,7 @@ export async function serveAttackSectorDrones(
         if (newSectorDrones <= 0) {
             await deleteSectorDrones(sectorDbId, client);
         } else {
-            await updateSectorDroneQuantity(sectorDbId, newSectorDrones, client);
+            await setSectorDroneQuantity(sectorDbId, newSectorDrones, client);
         }
 
         let repApplied = 0;

@@ -36,7 +36,7 @@ describe('Density Boundaries', () => {
     try {
       const { rows } = readCSV(join(dir, 'ports.csv'));
       const { rows: sRows } = readCSV(join(dir, 'sectors.csv'));
-      // Class-0 Federation Outposts aren't in ports.csv — bootstrap inserts them via upsertSpecialPort.
+      // Class-0 Federation Outposts aren't in ports.csv — bootstrap inserts them via ensureSpecialPort.
       const classZeroSectors = new Set(
         sRows.filter(r => r[1] === 'Federation Outpost').map(r => parseInt(r[0], 10)),
       );

@@ -240,7 +240,7 @@ export async function getSeekerAttachmentForUpdate(
     return res.rows[0];
 }
 
-export async function upsertSeekerAttachment(
+export async function setSeekerAttachment(
     shipId: number,
     ownerPlayerId: number | null,
     ownerClanId: number | null,

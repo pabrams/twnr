@@ -13,7 +13,7 @@ import {
     getPlanetTotalColonists,
     getPlanetClassInfo,
     getPlanetCommodityStockForUpdate,
-    updatePlanetCommodity,
+    adjustPlanetCommodity,
     getPlanetBaseTreasuryForUpdate,
     adjustPlanetBaseTreasury,
     getPlanetBaseTransporterForUpdate,
@@ -166,9 +166,9 @@ export async function serveBuildBase(playerId: number): Promise<CommandResult<'B
         }
 
         // Colonists are required but not consumed.
-        await updatePlanetCommodity(onPlanetId, 'fuel', -level1.fuel, client);
-        await updatePlanetCommodity(onPlanetId, 'organics', -level1.org, client);
-        await updatePlanetCommodity(onPlanetId, 'equipment', -level1.equ, client);
+        await adjustPlanetCommodity(onPlanetId, 'fuel', -level1.fuel, client);
+        await adjustPlanetCommodity(onPlanetId, 'organics', -level1.org, client);
+        await adjustPlanetCommodity(onPlanetId, 'equipment', -level1.equ, client);
 
         await insertPlanetBaseConstruction(onPlanetId, 1, level1.days, client);
 
@@ -438,7 +438,7 @@ export async function serveBwarpBeam(
         if (!turnResult.allowed) {
             throw abort(commandRefusal('insufficientTurns'));
         }
-        await updatePlanetCommodity(onPlanetId, 'fuel', -fuelCost, client);
+        await adjustPlanetCommodity(onPlanetId, 'fuel', -fuelCost, client);
         const targetSectorId = await resolveSectorId(targetSector, player.universeId);
         await moveShipToSector(playerId, targetSectorId, client);
         await setOnPlanet(playerId, null, client);

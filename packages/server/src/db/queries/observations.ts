@@ -118,7 +118,7 @@ export type SectorObservationRow = {
     friendly_seeker_mines: boolean;
 };
 
-export async function upsertSectorObservation(
+export async function recordSectorDefenseFlags(
     playerId: number,
     sectorDbId: number,
     flags: SectorObservationRow,

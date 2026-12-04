@@ -60,7 +60,7 @@ export async function getSectorDronesRowForUpdate(
     return res.rows[0];
 }
 
-export async function updateSectorDroneQuantity(
+export async function setSectorDroneQuantity(
     sectorDbId: number,
     quantity: number,
     db: Queryable = pool,
@@ -71,7 +71,7 @@ export async function updateSectorDroneQuantity(
     ]);
 }
 
-export async function updateSectorDroneOwnerAndQuantity(
+export async function setSectorDroneOwnerAndQuantity(
     sectorDbId: number,
     ownerPlayerId: number | null,
     ownerClanId: number | null,

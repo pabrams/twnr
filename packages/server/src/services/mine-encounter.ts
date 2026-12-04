@@ -7,7 +7,7 @@ import {
     setSectorMineQuantity,
     deleteSectorMines,
     getSeekerAttachmentForUpdate,
-    upsertSeekerAttachment,
+    setSeekerAttachment,
     deleteSeekerAttachment,
     getMineUniverseSettings,
 } from '../db/queries/mines.js';
@@ -200,7 +200,7 @@ export async function resolveSeekerMines(playerId: number): Promise<{
             await deleteSeekerAttachment(shipId, client);
         }
 
-        await upsertSeekerAttachment(
+        await setSeekerAttachment(
             shipId,
             mineRow.owner_player_id,
             mineRow.owner_clan_id,

@@ -14,7 +14,7 @@ import {
     decrementShipHardwareByName,
     decrementShipHardwareQuantity,
     getShipHardwareQuantityByName,
-    upsertShipHardwareQuantity,
+    incrementShipHardwareQuantity,
 } from '../db/queries/hardware.js';
 import {
     getSectorMine,
@@ -144,7 +144,7 @@ export async function serveDeployMine(
                     }),
                 );
             }
-            await upsertShipHardwareQuantity(cap.ship_id, hw.id, pickup, client);
+            await incrementShipHardwareQuantity(cap.ship_id, hw.id, pickup, client);
         }
 
         const ownerPlayerArg = ownership === 'personal' ? playerId : null;

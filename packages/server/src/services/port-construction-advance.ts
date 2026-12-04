@@ -18,7 +18,7 @@ import {
 import {
     getPlanetIdsInSectorForUpdate,
     getPlanetCommodityForUpdate,
-    updatePlanetCommodity,
+    adjustPlanetCommodity,
 } from '../db/queries/planet.js';
 import { insertSystemMemo } from '../db/queries/message.js';
 import { getClanMembers, getClanById } from '../db/queries/clan.js';
@@ -50,9 +50,9 @@ async function tryDrainFromPlanets(
             getPlanetCommodityForUpdate(planetId, 'equipment', client),
         ]);
         if ((fuel ?? 0) >= drain.ore && (org ?? 0) >= drain.org && (equ ?? 0) >= drain.equ) {
-            await updatePlanetCommodity(planetId, 'fuel', -drain.ore, client);
-            await updatePlanetCommodity(planetId, 'organics', -drain.org, client);
-            await updatePlanetCommodity(planetId, 'equipment', -drain.equ, client);
+            await adjustPlanetCommodity(planetId, 'fuel', -drain.ore, client);
+            await adjustPlanetCommodity(planetId, 'organics', -drain.org, client);
+            await adjustPlanetCommodity(planetId, 'equipment', -drain.equ, client);
             return { planetId, drained: drain };
         }
     }

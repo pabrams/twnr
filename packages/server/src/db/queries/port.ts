@@ -158,7 +158,7 @@ export async function insertGeneratedPort(
     );
 }
 
-export async function upsertSpecialPort(
+export async function ensureSpecialPort(
     sectorId: number,
     portClass: 0 | 9,
     db: Queryable = pool,

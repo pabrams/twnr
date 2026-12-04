@@ -16,11 +16,11 @@ import {
     insertPlanet,
     insertPlanetCollision,
     getPlanetColonistsForUpdate,
-    updatePlanetColonists,
+    adjustPlanetColonists,
     getPlanetColonistsRemaining,
     getPlanetColonistsCapacity,
     getPlanetCommodityForUpdate,
-    updatePlanetCommodity,
+    adjustPlanetCommodity,
     getPlanetCommodityRemaining,
     getPlanetCommodityCapacity,
     listPlayerPlanets,
@@ -497,7 +497,7 @@ export async function serveTakeColonists(
                 throw abort(commandRefusal('insufficientHolds'));
             }
 
-            await updatePlanetColonists(onPlanetId, col, -take, client);
+            await adjustPlanetColonists(onPlanetId, col, -take, client);
             await incrementShipColonists(playerId, take, client);
             return take;
         },
@@ -559,7 +559,7 @@ export async function serveLeaveColonists(
             const leave = Math.min(requested, shipColonists, room);
 
             await incrementShipColonists(playerId, -leave, client);
-            await updatePlanetColonists(onPlanetId, col, leave, client);
+            await adjustPlanetColonists(onPlanetId, col, leave, client);
             return leave;
         },
         async (actual) => {
@@ -634,7 +634,7 @@ export async function serveTakeCommodity(
             }
         }
 
-        await updatePlanetCommodity(onPlanetId, col, -take, client);
+        await adjustPlanetCommodity(onPlanetId, col, -take, client);
         await incrementShipCommodity(playerId, col, take, client);
         return take;
     };
@@ -701,7 +701,7 @@ export async function serveLeaveCommodity(
         const leave = Math.min(requested, onShip, room);
 
         await incrementShipCommodity(playerId, col, -leave, client);
-        await updatePlanetCommodity(onPlanetId, col, leave, client);
+        await adjustPlanetCommodity(onPlanetId, col, leave, client);
         return leave;
     };
     return mutateAndReply(leaveOnPlanet, async (actual) => {
@@ -756,8 +756,8 @@ export async function serveChangePopulation(
             }
 
             const actual = Math.min(quantity, sourceAvail, room);
-            await updatePlanetColonists(onPlanetId, from, -actual, client);
-            await updatePlanetColonists(onPlanetId, to, actual, client);
+            await adjustPlanetColonists(onPlanetId, from, -actual, client);
+            await adjustPlanetColonists(onPlanetId, to, actual, client);
             return actual;
         },
         async (moved) => {

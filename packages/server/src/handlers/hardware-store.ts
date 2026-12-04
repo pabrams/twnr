@@ -7,7 +7,7 @@ import {
     getHardwareItemByName,
     getHardwarePriceForUniverse,
     getShipHardwareCapacityForUpdate,
-    upsertShipHardwareQuantity,
+    incrementShipHardwareQuantity,
     setShipHardwareInstalled,
     getHardwareStoreRows,
     type HardwareItemRow,
@@ -92,7 +92,7 @@ async function buyStackable(
             }
 
             await deductCredits(playerId, cost, client);
-            await upsertShipHardwareQuantity(ship_id, hw.id, qty, client);
+            await incrementShipHardwareQuantity(ship_id, hw.id, qty, client);
             return { credits, current_qty };
         },
         (result) =>
