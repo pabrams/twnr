@@ -1,4 +1,4 @@
-import type { WebSocket } from 'ws';
+import { WebSocket } from 'ws';
 import type { ServerEnvelope } from '@twnr/shared';
 import { Events } from '@twnr/shared';
 import { onlinePlayers } from './players.js';
@@ -9,7 +9,7 @@ function frame(body: ServerEnvelope): string {
 
 export async function sendEnvelope(playerId: number, body: ServerEnvelope): Promise<void> {
     const player = onlinePlayers[playerId];
-    if (!player || player.ws.readyState !== 1) return;
+    if (!player || player.ws.readyState !== WebSocket.OPEN) return;
     player.ws.send(frame(body));
 }
 
@@ -20,7 +20,7 @@ export function sendProtocolError(
     message: string,
 ): void {
     const player = onlinePlayers[playerId];
-    if (!player || player.ws.readyState !== 1) return;
+    if (!player || player.ws.readyState !== WebSocket.OPEN) return;
     player.ws.send(frame({ type: Events.ProtocolError.name, reason, message }));
 }
 
@@ -28,7 +28,7 @@ export function sendProtocolError(
 export function closeDestroyedSession(playerId: number, reason: string): void {
     setImmediate(() => {
         const player = onlinePlayers[playerId];
-        if (!player || player.ws.readyState !== 1) return;
+        if (!player || player.ws.readyState !== WebSocket.OPEN) return;
         player.ws.close(1008, reason);
     });
 }
@@ -38,7 +38,7 @@ export function broadcastTo(
     targetClients: Set<WebSocket> | WebSocket[],
 ): void {
     for (const client of targetClients) {
-        if (client.readyState === 1) {
+        if (client.readyState === WebSocket.OPEN) {
             client.send(frame(data));
         }
     }
@@ -47,7 +47,7 @@ export function broadcastTo(
 export function broadcastEnvelope(data: ServerEnvelope, targetPlayerIds: number[]): void {
     for (const pid of targetPlayerIds) {
         const player = onlinePlayers[pid];
-        if (player && player.ws.readyState === 1) {
+        if (player && player.ws.readyState === WebSocket.OPEN) {
             player.ws.send(frame(data));
         }
     }

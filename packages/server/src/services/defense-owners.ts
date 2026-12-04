@@ -1,3 +1,4 @@
+import { WebSocket } from 'ws';
 import type { ServerEnvelope } from '@twnr/shared';
 import { onlinePlayers } from '../state/players.js';
 import { sendEnvelope } from '../state/messaging.js';
@@ -28,7 +29,7 @@ export async function notifyDefenseOwners(opts: {
     }
     for (const id of recipients) {
         const p = onlinePlayers[id];
-        if (p && p.ws.readyState === 1) {
+        if (p && p.ws.readyState === WebSocket.OPEN) {
             sendEnvelope(id, opts.event);
         }
         for (const mail of opts.mails) {
