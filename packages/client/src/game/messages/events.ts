@@ -93,7 +93,7 @@ export const EVENT = makeDomain('EVENT', {
     proximityHit:
         '[y]{detonations} proximity mine(s) detonated for {damage} damage (drones -{drones}, shields -{shields}).[/y]',
     limpetLatched:
-        '[br]*** ALERT ***[/br] [y]One of your limpet mines latched onto[/y] [bc]{target}[/bc] [y]in sector[/y] [bc]{sector}[/bc][y].[/y]',
+        '[br]Alert:[/br] [y]One of your limpet mines latched onto[/y] [bc]{target}[/bc] [y]in sector[/y] [bc]{sector}[/bc][y].[/y]',
     terraformCollision: '[by:r]*** Warning ***: intersecting orbits detected![/by:r]',
     terraformDevicesRemaining: '  [by]Terraform devices remaining[/by]: [bc]{count}[/bc]',
 

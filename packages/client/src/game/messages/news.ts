@@ -37,7 +37,7 @@ export const NEWS_EVENT = makeDomain('NEWS_EVENT', {
     planet_destroyed: '[bc]{destroyer}[/bc] destroyed planet [bc]{planet}[/bc]!',
     player_joined_universe: '[bc]{player}[/bc] has entered the galaxy.',
     player_issued_ship: '[bc]{player}[/bc] has been supplied a new {shipType}.',
-    clan_created: '[bc]{founder}[/bc] started a new clan {clan}.',
+    clan_created: '[bc]{founder}[/bc] started a new clan: {clan}.',
     player_joined_clan: '[bc]{player}[/bc] has joined clan {clan}.',
     player_left_clan: '[bc]{player}[/bc] has left clan {clan}.',
     player_kicked_from_clan: '[bc]{player}[/bc] has been kicked out of clan {clan}.',

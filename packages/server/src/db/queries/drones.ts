@@ -32,6 +32,7 @@ export async function getDeployedDronesByOwnerBySector(
         `SELECT COALESCE(SUM(sf.quantity), 0)::int AS quantity FROM sector_drones sf
          JOIN sectors s ON sf.sector_id = s.id
          WHERE s.sector_number = $1
+           AND s.universe_id = (SELECT universe_id FROM players WHERE id = $2)
            AND sf.quantity > 0
            AND (
                sf.owner_player_id = $2
