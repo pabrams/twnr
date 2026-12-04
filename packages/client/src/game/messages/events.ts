@@ -133,6 +133,7 @@ export const EVENT = makeDomain('EVENT', {
     towAttachedAlert: '\r\n[bc]{name} locks a tractor beam on your ship.[/bc]',
     mailConnectHint:
         '[by]You have {count} new message{s}.[/by] [g]Press[/g] [by]C[/by][mg],[/mg][by]M[/by] [g]to read.[/g]',
+    mailConnectNone: '[g]No new messages since your last visit.[/g]',
     mailReadHeader: '\r\n[bc]<Read messages>[/bc]',
     mailReadEmpty: '[g]Your inbox is empty.[/g]',
     mailReceivedFromHeader: 'Received from [by]{name}[/by] at [by]{time}[/by]:',

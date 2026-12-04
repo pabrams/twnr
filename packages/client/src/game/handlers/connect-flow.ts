@@ -18,7 +18,11 @@ export async function runConnectFlow(ctx: ConnectFlowCtx): Promise<void> {
 
 async function showMailHint(ctx: ConnectFlowCtx): Promise<void> {
     const reply = await request(ctx, Commands.CheckMailSinceLastLogout, {});
-    if (reply === null || reply.memos.length === 0) return;
+    if (reply === null) return;
     const count = reply.memos.length;
+    if (count === 0) {
+        ctx.io.term.writeln(render(EVENT.mailConnectNone));
+        return;
+    }
     ctx.io.term.writeln(render(EVENT.mailConnectHint, { count, s: count === 1 ? '' : 's' }));
 }
