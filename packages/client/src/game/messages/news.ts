@@ -2,8 +2,8 @@ import type { GameEventKind } from '@twnr/shared';
 import { makeDomain } from './_domain.js';
 
 export const NEWS = makeDomain('NEWS', {
-    connectPrompt:
-        "\r\n[by]Display today's Galactic News?[/by] [mg]([/mg][by]Y[/by]/[by]N[/by][mg])[/mg] [mg][[/mg][by]N[/by][mg]][/mg] ",
+    connectHint:
+        "\r\n[g]Press[/g] [by]C[/by][mg],[/mg][by]G[/by] [g]to read today's Galactic News.[/g]",
     dateIntro:
         '\r\n[g]Enter the beginning date you wish to read from. Today is  [/g][bc]{today}[/bc][g],[/g]\r\n' +
         '[g]and the earliest date available is [/g][bc]{earliest}[/bc][g]. Use the format YYYY/MM/DD.[/g]',

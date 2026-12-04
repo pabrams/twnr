@@ -131,8 +131,8 @@ export const EVENT = makeDomain('EVENT', {
     towFreedByDock: '[bc]You are released from the tractor beam as you dock.[/bc]',
     towReleasedAlert: '\r\n[bc]{name} is no longer locked in tow.[/bc]',
     towAttachedAlert: '\r\n[bc]{name} locks a tractor beam on your ship.[/bc]',
-    mailConnectHeader: '\r\n[bc]Searching for messages received since your last time on:[/bc]',
-    mailNoneReceived: '[g]No messages received.[/g]',
+    mailConnectHint:
+        '[by]You have {count} new message{s}.[/by] [g]Press[/g] [by]C[/by][mg],[/mg][by]M[/by] [g]to read.[/g]',
     mailReadHeader: '\r\n[bc]<Read messages>[/bc]',
     mailReadEmpty: '[g]Your inbox is empty.[/g]',
     mailReceivedFromHeader: 'Received from [by]{name}[/by] at [by]{time}[/by]:',
