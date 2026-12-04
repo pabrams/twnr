@@ -78,7 +78,9 @@ registerRoutine('examineShips', async (ctx) => {
     const letters = ships.map((_, i) => indexToLetter(i).toLowerCase());
     const allowed = [...letters, '?'];
     while (true) {
-        const ch = await askChar(ctx, render(COMPUTER.shipInterestPrompt), allowed);
+        const ch = await askChar(ctx, render(COMPUTER.shipInterestPrompt), allowed, {
+            defaultChar: '?',
+        });
         if (ch === null) return;
         if (ch === '?') {
             showShipExamineList(ctx, ships);
