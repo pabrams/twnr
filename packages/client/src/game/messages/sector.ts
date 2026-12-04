@@ -68,7 +68,7 @@ export const SECTOR = makeDomain('SECTOR', {
         '\r\n[g]The Shortest path [mg]({hops} hops, {turns} turns)[/mg] from sector [by]{from}[/by] to sector [by]{to}[/by] is[by]:[/by]',
     autopilotPathSeparator: ' [g]>[/g] ',
     autopilotConfirm:
-        '\r\n[mg]Engage the autopilot?[/mg] [mg]([/mg][by]Y[/by]/[by]N[/by][mg]) [Y][/mg] ',
+        '\r\n[mg]Engage the autopilot?[/mg] [mg]([/mg][by]Y[/by]/[by]N[/by][mg]) [N][/mg] ',
     hyperspaceJumpConfirm:
         '\r\n[mg]Make a hyperspace jump?[/mg] [mg]([/mg][by]Y[/by]/[by]N[/by][mg]) [N][/mg] ',
 
