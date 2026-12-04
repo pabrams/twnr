@@ -22,9 +22,10 @@ export function centerVisible(s: string, width: number): string {
     return ' '.repeat(left) + s;
 }
 
-export function threeColRows(
+export function colRows(
     items: Array<{ label: string; value: string }>,
     opts: {
+        columns?: number;
         labelWidth?: number;
         valueWidth?: number;
         gap?: number;
@@ -33,6 +34,7 @@ export function threeColRows(
         valueColor?: string;
     } = {},
 ): string[] {
+    const columns = opts.columns ?? 3;
     const labelWidth = opts.labelWidth ?? 17;
     const valueWidth = opts.valueWidth ?? 7;
     const gap = opts.gap ?? 1;
@@ -40,9 +42,9 @@ export function threeColRows(
     const wrap = (s: string, tag: string | undefined): string =>
         tag ? `[${tag}]${s}[/${tag}]` : s;
     const rows: string[] = [];
-    for (let i = 0; i < items.length; i += 3) {
+    for (let i = 0; i < items.length; i += columns) {
         const parts: string[] = [];
-        for (let j = 0; j < 3; j++) {
+        for (let j = 0; j < columns; j++) {
             const item = items[i + j];
             if (!item) break;
             const label = wrap(padStartVisible(item.label, labelWidth), opts.labelColor);

@@ -4,7 +4,7 @@ import type { GameContext } from './types.js';
 import { render } from './renderer.js';
 import { COMPUTER, COMMON } from './messages/index.js';
 import { indexToLetter } from './display-starbase.js';
-import { centerVisible, threeColRows } from './display-utils.js';
+import { centerVisible, colRows } from './display-utils.js';
 
 export type DisplayComputerCtx = Pick<
     GameContext,
@@ -83,9 +83,10 @@ const HW_DISPLAY: { name: string; label: string; isToggle?: boolean }[] = [
     { name: 'terraform_device', label: 'Terraform Devices' },
 ];
 
+const SHIP_DETAIL_COLUMNS = 2;
 const SHIP_DETAIL_LABEL_WIDTH = 18;
 const SHIP_DETAIL_VALUE_WIDTH = 10;
-const SHIP_DETAIL_BODY_WIDTH = 92;
+const SHIP_DETAIL_BODY_WIDTH = 61;
 
 export function showShipDetail(ctx: DisplayComputerCtx, ship: ShipCatalogEntry) {
     const { term } = ctx.io;
@@ -123,7 +124,8 @@ export function showShipDetail(ctx: DisplayComputerCtx, ship: ShipCatalogEntry) 
         { label: 'Visual Scanner', value: boolToYesNoString((hw.visual_scanner ?? 0) > 0) },
         { label: 'Planet Scanner', value: boolToYesNoString((hw.planet_scanner ?? 0) > 0) },
     ];
-    for (const row of threeColRows(specs, {
+    for (const row of colRows(specs, {
+        columns: SHIP_DETAIL_COLUMNS,
         labelWidth: SHIP_DETAIL_LABEL_WIDTH,
         valueWidth: SHIP_DETAIL_VALUE_WIDTH,
         separator: COMPUTER.shipDetailColon,
@@ -144,7 +146,8 @@ export function showShipDetail(ctx: DisplayComputerCtx, ship: ShipCatalogEntry) 
     }
     if (hwItems.length > 0) {
         term.writeln('');
-        for (const row of threeColRows(hwItems, {
+        for (const row of colRows(hwItems, {
+            columns: SHIP_DETAIL_COLUMNS,
             labelWidth: SHIP_DETAIL_LABEL_WIDTH,
             valueWidth: SHIP_DETAIL_VALUE_WIDTH,
             separator: COMPUTER.shipDetailColon,
