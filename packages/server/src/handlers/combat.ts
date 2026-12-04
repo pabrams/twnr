@@ -34,7 +34,8 @@ import { recordGameEvent } from '../services/game-events.js';
 import { destroyOwnShip } from '../services/ship-destruction.js';
 import { broadcastToSectorObservers } from '../services/sector-activity.js';
 import { sendStatsSnapshot } from '../services/stats-snapshot.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 function defenderAttackMemo(
     attackerName: string,
@@ -143,185 +144,186 @@ export async function serveAttackShip(
 
     const attacker = requireOnlinePlayer(attackerId);
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const attackerDrones = await getShipDronesForUpdate(attackerId, client);
-            const targetShip = await getShipDefensesForUpdate(targetPlayerId, client);
+    const resolveCombat = async (client: PoolClient, abort: Abort<CommandResult<'AttackShip'>>) => {
+        const attackerDrones = await getShipDronesForUpdate(attackerId, client);
+        const targetShip = await getShipDefensesForUpdate(targetPlayerId, client);
 
-            if (attackerDrones === undefined) throw abort(commandRefusal('noShip'));
-            if (targetShip === undefined) throw abort(commandRefusal('targetHasNoShip'));
+        if (attackerDrones === undefined) throw abort(commandRefusal('noShip'));
+        if (targetShip === undefined) throw abort(commandRefusal('targetHasNoShip'));
 
-            if (drones > attackerDrones) {
-                throw abort(commandRefusal('notEnoughDrones'));
-            }
-            const maxDroneAttack = await getShipMaxDroneAttack(attackerId, client);
-            if (drones > maxDroneAttack) {
-                throw abort(commandRefusal('exceedsMaxDroneAttack', { max: maxDroneAttack }));
-            }
+        if (drones > attackerDrones) {
+            throw abort(commandRefusal('notEnoughDrones'));
+        }
+        const maxDroneAttack = await getShipMaxDroneAttack(attackerId, client);
+        if (drones > maxDroneAttack) {
+            throw abort(commandRefusal('exceedsMaxDroneAttack', { max: maxDroneAttack }));
+        }
 
-            let targetShields = targetShip.shields;
-            let targetDrones = targetShip.drones;
-            let remainingAttack = drones;
+        let targetShields = targetShip.shields;
+        let targetDrones = targetShip.drones;
+        let remainingAttack = drones;
 
-            const shieldsLost = Math.min(targetShields, remainingAttack);
-            targetShields -= shieldsLost;
-            remainingAttack -= shieldsLost;
+        const shieldsLost = Math.min(targetShields, remainingAttack);
+        targetShields -= shieldsLost;
+        remainingAttack -= shieldsLost;
 
-            let defenderDronesLost = 0;
-            if (remainingAttack > 0) {
-                defenderDronesLost = Math.min(targetDrones, remainingAttack);
-                targetDrones -= defenderDronesLost;
-                remainingAttack -= defenderDronesLost;
-            }
+        let defenderDronesLost = 0;
+        if (remainingAttack > 0) {
+            defenderDronesLost = Math.min(targetDrones, remainingAttack);
+            targetDrones -= defenderDronesLost;
+            remainingAttack -= defenderDronesLost;
+        }
 
-            const destroyed = remainingAttack > 0;
-            const attackerDronesLost = shieldsLost + defenderDronesLost;
+        const destroyed = remainingAttack > 0;
+        const attackerDronesLost = shieldsLost + defenderDronesLost;
 
-            await setShipDrones(attackerId, attackerDrones - attackerDronesLost, client);
+        await setShipDrones(attackerId, attackerDrones - attackerDronesLost, client);
 
-            if (destroyed) {
-                await destroyShipRecord(targetPlayerId, client);
-                await recordGameEvent(
-                    attacker.universeId,
-                    {
-                        kind: 'player_ship_destroyed_by_ship_combat',
-                        attacker: { playerId: attackerId, name: attacker.name },
-                        victim: { playerId: targetPlayerId, name: targetInfo.name },
-                        destroyedShipType: {
-                            slug: targetShip.ship_type_slug,
-                            displayName: targetShip.ship_display_name,
-                        },
-                        sectorNumber: attacker.sector,
-                    },
-                    client,
-                );
-            } else {
-                await setShipDronesAndShields(targetPlayerId, targetDrones, targetShields, client);
-            }
-
-            if (destroyed || shieldsLost > 0 || defenderDronesLost > 0) {
-                await insertMemo(
-                    targetPlayerId,
-                    attackerId,
-                    null,
-                    destroyed ? 'ship_destroyed' : 'ship_attacked',
-                    defenderAttackMemo(
-                        attacker.name,
-                        attacker.sector,
-                        destroyed,
-                        shieldsLost,
-                        defenderDronesLost,
-                    ),
-                    client,
-                );
-            }
-
-            // Rewards use the defender's pre-penalty rep/exp snapshot.
-            const attackerSnap = await getPlayerRepExpForUpdate(attackerId, client);
-            const defenderSnap = await getPlayerRepExpForUpdate(targetPlayerId, client);
-            const matchup = pvpMatchup(attackerSnap.reputation, defenderSnap.reputation);
-
-            const combat = pvpAttackerDeltas({
-                attackerDronesLost,
-                defenderRep: defenderSnap.reputation,
-                matchup,
-            });
-            let attackerExpDelta = combat.experienceDelta;
-            let attackerRepDelta = combat.reputationDelta;
-            let defenderExpDelta = 0;
-            let defenderRepDelta = 0;
-
-            if (destroyed) {
-                const bonus = shipDestroyAttackerBonus({
-                    defenderRepBefore: defenderSnap.reputation,
-                    defenderExpBefore: defenderSnap.experience,
-                });
-                attackerExpDelta += bonus.experienceDelta;
-                attackerRepDelta += bonus.reputationDelta;
-
-                const penalty = shipDestroyDefenderPenalty({
-                    defenderRepBefore: defenderSnap.reputation,
-                    defenderExpBefore: defenderSnap.experience,
-                });
-                defenderExpDelta = penalty.experienceDelta;
-                defenderRepDelta = penalty.reputationDelta;
-                if (penalty.experienceDelta !== 0 || penalty.reputationDelta !== 0) {
-                    await adjustReputationAndExperience(
-                        targetPlayerId,
-                        penalty.reputationDelta,
-                        penalty.experienceDelta,
-                        client,
-                    );
-                }
-            }
-            if (attackerExpDelta !== 0 || attackerRepDelta !== 0) {
-                await adjustReputationAndExperience(
-                    attackerId,
-                    attackerRepDelta,
-                    attackerExpDelta,
-                    client,
-                );
-            }
-
-            return {
-                destroyed,
-                attackerDronesLost,
-                attackerDronesRemaining: attackerDrones - attackerDronesLost,
-                defenderDronesLost,
-                defenderDronesRemaining: destroyed ? 0 : targetDrones,
-                shieldsLost,
-                attackerExpDelta,
-                attackerRepDelta,
-                defenderExpDelta,
-                defenderRepDelta,
-            };
-        },
-        (result) => {
-            const { destroyed, attackerDronesLost, defenderDronesLost, shieldsLost } = result;
-            const defenderChanged = destroyed || shieldsLost > 0 || defenderDronesLost > 0;
-
-            if (defenderChanged) {
-                sendEnvelope(targetPlayerId, {
-                    type: Events.ShipAttacked.name,
-                    attackerName: attacker.name,
-                    destroyed,
-                    attackerDronesLost,
-                    defenderDronesLost,
-                    defenderShieldsLost: shieldsLost,
-                    expDelta: result.defenderExpDelta,
-                    repDelta: result.defenderRepDelta,
-                });
-            }
-            if (destroyed) {
-                closeDestroyedSession(targetPlayerId, 'Ship destroyed');
-            } else if (defenderChanged) {
-                sendStatsSnapshot(targetPlayerId).catch((err) =>
-                    console.error('Stats snapshot error:', err),
-                );
-            }
-
-            void broadcastToSectorObservers(
-                attackerId,
+        if (destroyed) {
+            await destroyShipRecord(targetPlayerId, client);
+            await recordGameEvent(
+                attacker.universeId,
                 {
-                    type: Events.DroneWaveLaunched.name,
-                    attackerName: attacker.name,
-                    defenderName: targetInfo.name,
+                    kind: 'player_ship_destroyed_by_ship_combat',
+                    attacker: { playerId: attackerId, name: attacker.name },
+                    victim: { playerId: targetPlayerId, name: targetInfo.name },
+                    destroyedShipType: {
+                        slug: targetShip.ship_type_slug,
+                        displayName: targetShip.ship_display_name,
+                    },
+                    sectorNumber: attacker.sector,
                 },
-                [targetPlayerId],
+                client,
             );
+        } else {
+            await setShipDronesAndShields(targetPlayerId, targetDrones, targetShields, client);
+        }
 
-            return {
-                outcome: 'ok',
+        if (destroyed || shieldsLost > 0 || defenderDronesLost > 0) {
+            await insertMemo(
+                targetPlayerId,
+                attackerId,
+                null,
+                destroyed ? 'ship_destroyed' : 'ship_attacked',
+                defenderAttackMemo(
+                    attacker.name,
+                    attacker.sector,
+                    destroyed,
+                    shieldsLost,
+                    defenderDronesLost,
+                ),
+                client,
+            );
+        }
+
+        // Rewards use the defender's pre-penalty rep/exp snapshot.
+        const attackerSnap = await getPlayerRepExpForUpdate(attackerId, client);
+        const defenderSnap = await getPlayerRepExpForUpdate(targetPlayerId, client);
+        const matchup = pvpMatchup(attackerSnap.reputation, defenderSnap.reputation);
+
+        const combat = pvpAttackerDeltas({
+            attackerDronesLost,
+            defenderRep: defenderSnap.reputation,
+            matchup,
+        });
+        let attackerExpDelta = combat.experienceDelta;
+        let attackerRepDelta = combat.reputationDelta;
+        let defenderExpDelta = 0;
+        let defenderRepDelta = 0;
+
+        if (destroyed) {
+            const bonus = shipDestroyAttackerBonus({
+                defenderRepBefore: defenderSnap.reputation,
+                defenderExpBefore: defenderSnap.experience,
+            });
+            attackerExpDelta += bonus.experienceDelta;
+            attackerRepDelta += bonus.reputationDelta;
+
+            const penalty = shipDestroyDefenderPenalty({
+                defenderRepBefore: defenderSnap.reputation,
+                defenderExpBefore: defenderSnap.experience,
+            });
+            defenderExpDelta = penalty.experienceDelta;
+            defenderRepDelta = penalty.reputationDelta;
+            if (penalty.experienceDelta !== 0 || penalty.reputationDelta !== 0) {
+                await adjustReputationAndExperience(
+                    targetPlayerId,
+                    penalty.reputationDelta,
+                    penalty.experienceDelta,
+                    client,
+                );
+            }
+        }
+        if (attackerExpDelta !== 0 || attackerRepDelta !== 0) {
+            await adjustReputationAndExperience(
+                attackerId,
+                attackerRepDelta,
+                attackerExpDelta,
+                client,
+            );
+        }
+
+        return {
+            destroyed,
+            attackerDronesLost,
+            attackerDronesRemaining: attackerDrones - attackerDronesLost,
+            defenderDronesLost,
+            defenderDronesRemaining: destroyed ? 0 : targetDrones,
+            shieldsLost,
+            attackerExpDelta,
+            attackerRepDelta,
+            defenderExpDelta,
+            defenderRepDelta,
+        };
+    };
+    const notifyCombatantsAndReply = (
+        result: Awaited<ReturnType<typeof resolveCombat>>,
+    ): CommandResult<'AttackShip'> => {
+        const { destroyed, attackerDronesLost, defenderDronesLost, shieldsLost } = result;
+        const defenderChanged = destroyed || shieldsLost > 0 || defenderDronesLost > 0;
+
+        if (defenderChanged) {
+            sendEnvelope(targetPlayerId, {
+                type: Events.ShipAttacked.name,
+                attackerName: attacker.name,
                 destroyed,
                 attackerDronesLost,
-                attackerDronesRemaining: result.attackerDronesRemaining,
                 defenderDronesLost,
-                defenderDronesRemaining: result.defenderDronesRemaining,
-                expDelta: result.attackerExpDelta,
-                repDelta: result.attackerRepDelta,
-            };
-        },
-    );
+                defenderShieldsLost: shieldsLost,
+                expDelta: result.defenderExpDelta,
+                repDelta: result.defenderRepDelta,
+            });
+        }
+        if (destroyed) {
+            closeDestroyedSession(targetPlayerId, 'Ship destroyed');
+        } else if (defenderChanged) {
+            sendStatsSnapshot(targetPlayerId).catch((err) =>
+                console.error('Stats snapshot error:', err),
+            );
+        }
+
+        void broadcastToSectorObservers(
+            attackerId,
+            {
+                type: Events.DroneWaveLaunched.name,
+                attackerName: attacker.name,
+                defenderName: targetInfo.name,
+            },
+            [targetPlayerId],
+        );
+
+        return {
+            outcome: 'ok',
+            destroyed,
+            attackerDronesLost,
+            attackerDronesRemaining: result.attackerDronesRemaining,
+            defenderDronesLost,
+            defenderDronesRemaining: result.defenderDronesRemaining,
+            expDelta: result.attackerExpDelta,
+            repDelta: result.attackerRepDelta,
+        };
+    };
+    return mutateAndReply(resolveCombat, notifyCombatantsAndReply);
 }
 
 export async function serveSelfDestruct(playerId: number): Promise<CommandResult<'SelfDestruct'>> {

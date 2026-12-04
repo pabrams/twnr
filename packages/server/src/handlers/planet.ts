@@ -61,7 +61,8 @@ import { cargoUsed } from './cargo-utils.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { recordGameEvent } from '../services/game-events.js';
 import { notifyPlanetDestroyed } from '../services/planet-destruction.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 export async function serveSectorPlanets(
     playerId: number,
@@ -224,74 +225,75 @@ export async function serveDestroyPlanet(
 
     const destroyRep = scalarDelta(reputationDeltas, 'destroyPlanet');
     const destroyExp = scalarDelta(experienceDeltas, 'destroyPlanet');
-    return mutateAndReply(
-        async (client) => {
-            const occupants = await listPlayersOnPlanet(onPlanetId, client);
-            await decrementShipHardwareByName(playerId, 'planet_buster', client);
-            await setOnPlanet(playerId, null, client);
-            await deletePlanet(onPlanetId, client);
-            await adjustReputationAndExperience(playerId, destroyRep, destroyExp, client);
-            await recordGameEvent(
-                player.universeId,
-                {
-                    kind: 'planet_destroyed',
-                    destroyer: { playerId, name: player.name },
-                    planet: { planetId: onPlanetId, name: planetName },
-                    sectorNumber: ownership.sector_number,
-                },
-                client,
-            );
-            return occupants.map((occupant) => occupant.id);
-        },
-        async (occupantIds) => {
-            await notifyPlanetDestroyed({
-                universeId: player.universeId,
+    const demolishPlanet = async (client: PoolClient) => {
+        const occupants = await listPlayersOnPlanet(onPlanetId, client);
+        await decrementShipHardwareByName(playerId, 'planet_buster', client);
+        await setOnPlanet(playerId, null, client);
+        await deletePlanet(onPlanetId, client);
+        await adjustReputationAndExperience(playerId, destroyRep, destroyExp, client);
+        await recordGameEvent(
+            player.universeId,
+            {
+                kind: 'planet_destroyed',
+                destroyer: { playerId, name: player.name },
+                planet: { planetId: onPlanetId, name: planetName },
                 sectorNumber: ownership.sector_number,
-                planetName,
-                cause: 'buster',
-                occupantIds,
-                occupantMailBody:
-                    `${player.name} destroyed planet ${planetName} in sector ${ownership.sector_number} ` +
-                    `while you were on the surface. You escaped to your ship.`,
-                sender: { kind: 'player', playerId, displayName: player.name },
-                excludePlayerId: playerId,
-            });
+            },
+            client,
+        );
+        return occupants.map((occupant) => occupant.id);
+    };
+    const notifyOwnersAndReply = async (
+        occupantIds: number[],
+    ): Promise<CommandResult<'DestroyPlanet'>> => {
+        await notifyPlanetDestroyed({
+            universeId: player.universeId,
+            sectorNumber: ownership.sector_number,
+            planetName,
+            cause: 'buster',
+            occupantIds,
+            occupantMailBody:
+                `${player.name} destroyed planet ${planetName} in sector ${ownership.sector_number} ` +
+                `while you were on the surface. You escaped to your ship.`,
+            sender: { kind: 'player', playerId, displayName: player.name },
+            excludePlayerId: playerId,
+        });
 
-            const { notifyAndMail } = await import('../services/notify.js');
-            const body = `${player.name} destroyed planet ${planetName} in sector ${ownership.sector_number}.`;
-            if (ownership.owner_player_id !== null && ownership.owner_player_id !== playerId) {
+        const { notifyAndMail } = await import('../services/notify.js');
+        const body = `${player.name} destroyed planet ${planetName} in sector ${ownership.sector_number}.`;
+        if (ownership.owner_player_id !== null && ownership.owner_player_id !== playerId) {
+            await notifyAndMail({
+                recipientId: ownership.owner_player_id,
+                sender: { kind: 'player', playerId, displayName: player.name },
+                kind: 'planet_destroyed',
+                body,
+            });
+        } else if (ownership.owner_clan_id !== null) {
+            const { getClanMembers } = await import('../db/queries/clan.js');
+            const members = await getClanMembers(ownership.owner_clan_id);
+            for (const m of members) {
+                if (m.id === playerId) continue;
                 await notifyAndMail({
-                    recipientId: ownership.owner_player_id,
+                    recipientId: m.id,
                     sender: { kind: 'player', playerId, displayName: player.name },
                     kind: 'planet_destroyed',
                     body,
                 });
-            } else if (ownership.owner_clan_id !== null) {
-                const { getClanMembers } = await import('../db/queries/clan.js');
-                const members = await getClanMembers(ownership.owner_clan_id);
-                for (const m of members) {
-                    if (m.id === playerId) continue;
-                    await notifyAndMail({
-                        recipientId: m.id,
-                        sender: { kind: 'player', playerId, displayName: player.name },
-                        kind: 'planet_destroyed',
-                        body,
-                    });
-                }
             }
+        }
 
-            const sectorData = await buildSectorDisplayData(playerId);
-            return {
-                outcome: 'ok',
-                ...sectorData,
-                destroyed: true,
-                planetId: onPlanetId,
-                planetName,
-                expDelta: destroyExp,
-                repDelta: destroyRep,
-            };
-        },
-    );
+        const sectorData = await buildSectorDisplayData(playerId);
+        return {
+            outcome: 'ok',
+            ...sectorData,
+            destroyed: true,
+            planetId: onPlanetId,
+            planetName,
+            expDelta: destroyExp,
+            repDelta: destroyRep,
+        };
+    };
+    return mutateAndReply(demolishPlanet, notifyOwnersAndReply);
 }
 
 export async function serveTerraformInfo(
@@ -333,82 +335,80 @@ export async function serveUseTerraformDevice(
         throw new Error('Sector not found');
     }
 
-    return mutateAndReply(
-        async (client) => {
-            const universeInfo = await getTerraformConfigForUniverse(universeId, client);
-            if (!universeInfo) {
-                throw new Error('Universe not found');
+    const createPlanet = async (client: PoolClient) => {
+        const universeInfo = await getTerraformConfigForUniverse(universeId, client);
+        if (!universeInfo) {
+            throw new Error('Universe not found');
+        }
+
+        const existingPlanetIds = await getPlanetIdsInSectorForUpdate(sectorDbId, client);
+
+        await decrementShipHardwareByName(playerId, 'terraform_device', client);
+
+        const types = Object.keys(planetConfigs);
+        const randomType = types[Math.floor(Math.random() * types.length)] || 'Terran';
+        const randomName = 'Planet-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+
+        const newPlanetId = await insertPlanet(
+            sectorDbId,
+            randomName,
+            randomType,
+            playerId,
+            client,
+        );
+        const randomDisplayType = planetConfigs[randomType]?.displayName ?? null;
+
+        let collision = false;
+        if (existingPlanetIds.length >= universeInfo.max_planets_per_sector) {
+            const rand = Math.floor(Math.random() * 100) + 1;
+            if (rand <= universeInfo.planet_collision_likelihood) {
+                collision = true;
+                const collidingWithId =
+                    existingPlanetIds[Math.floor(Math.random() * existingPlanetIds.length)];
+
+                const minH = universeInfo.planet_collision_min_hours;
+                const maxH = universeInfo.planet_collision_max_hours;
+                const hours = Math.floor(Math.random() * (maxH - minH + 1)) + minH;
+
+                await insertPlanetCollision(newPlanetId, collidingWithId, hours, client);
             }
+        }
 
-            const existingPlanetIds = await getPlanetIdsInSectorForUpdate(sectorDbId, client);
+        const currentRep = await getPlayerReputationForUpdate(playerId, client);
+        const bucket =
+            currentRep > 0
+                ? 'blueCreatesPlanet'
+                : currentRep < 0
+                  ? 'redCreatesPlanet'
+                  : 'neutralCreatesPlanet';
+        const repDelta = scalarDelta(reputationDeltas, bucket);
+        const expDelta = scalarDelta(experienceDeltas, bucket);
+        await adjustReputationAndExperience(playerId, repDelta, expDelta, client);
 
-            await decrementShipHardwareByName(playerId, 'terraform_device', client);
-
-            const types = Object.keys(planetConfigs);
-            const randomType = types[Math.floor(Math.random() * types.length)] || 'Terran';
-            const randomName = 'Planet-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-
-            const newPlanetId = await insertPlanet(
-                sectorDbId,
-                randomName,
-                randomType,
-                playerId,
-                client,
-            );
-            const randomDisplayType = planetConfigs[randomType]?.displayName ?? null;
-
-            let collision = false;
-            if (existingPlanetIds.length >= universeInfo.max_planets_per_sector) {
-                const rand = Math.floor(Math.random() * 100) + 1;
-                if (rand <= universeInfo.planet_collision_likelihood) {
-                    collision = true;
-                    const collidingWithId =
-                        existingPlanetIds[Math.floor(Math.random() * existingPlanetIds.length)];
-
-                    const minH = universeInfo.planet_collision_min_hours;
-                    const maxH = universeInfo.planet_collision_max_hours;
-                    const hours = Math.floor(Math.random() * (maxH - minH + 1)) + minH;
-
-                    await insertPlanetCollision(newPlanetId, collidingWithId, hours, client);
-                }
-            }
-
-            const currentRep = await getPlayerReputationForUpdate(playerId, client);
-            const bucket =
-                currentRep > 0
-                    ? 'blueCreatesPlanet'
-                    : currentRep < 0
-                      ? 'redCreatesPlanet'
-                      : 'neutralCreatesPlanet';
-            const repDelta = scalarDelta(reputationDeltas, bucket);
-            const expDelta = scalarDelta(experienceDeltas, bucket);
-            await adjustReputationAndExperience(playerId, repDelta, expDelta, client);
-
-            return {
-                newPlanetId,
-                randomName,
-                randomType,
-                randomDisplayType,
-                collision,
-                repDelta,
-                expDelta,
-            };
+        return {
+            newPlanetId,
+            randomName,
+            randomType,
+            randomDisplayType,
+            collision,
+            repDelta,
+            expDelta,
+        };
+    };
+    return mutateAndReply(createPlanet, (result) => ({
+        outcome: 'ok',
+        planet: {
+            id: result.newPlanetId,
+            name: result.randomName,
+            type: result.randomType,
+            displayType: result.randomDisplayType,
+            sectorId,
         },
-        (result) => ({
-            outcome: 'ok',
-            planet: {
-                id: result.newPlanetId,
-                name: result.randomName,
-                type: result.randomType,
-                displayType: result.randomDisplayType,
-                sectorId,
-            },
-            collision: result.collision,
-            terraformDevices: terraformQty - 1,
-            expDelta: result.expDelta,
-            repDelta: result.repDelta,
-        }),
-    );
+        collision: result.collision,
+        terraformDevices: terraformQty - 1,
+        expDelta: result.expDelta,
+        repDelta: result.repDelta,
+    }));
 }
 
 export async function serveSetTerraformedPlanet(
@@ -596,59 +596,60 @@ export async function serveTakeCommodity(
         return commandRefusal('notOnPlanet');
     }
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const available = await getPlanetCommodityForUpdate(onPlanetId, col, client);
-            if (available === undefined) {
-                throw abort(commandRefusal('planetGone'));
-            }
-            const requested = quantity === -1 ? available : quantity;
-            const actual = Math.min(requested, available);
-            if (actual <= 0) {
-                throw abort(commandRefusal('noCommodityOnPlanet', { commodity: col }));
-            }
+    const takeFromPlanet = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'TakeCommodity'>>,
+    ) => {
+        const available = await getPlanetCommodityForUpdate(onPlanetId, col, client);
+        if (available === undefined) {
+            throw abort(commandRefusal('planetGone'));
+        }
+        const requested = quantity === -1 ? available : quantity;
+        const actual = Math.min(requested, available);
+        if (actual <= 0) {
+            throw abort(commandRefusal('noCommodityOnPlanet', { commodity: col }));
+        }
 
-            let take: number;
-            if (col === 'drones') {
-                const droneState = await getShipDronesAndMaxForUpdate(playerId, client);
-                if (!droneState) {
-                    throw abort(commandRefusal('noShip'));
-                }
-                const room = Math.max(0, droneState.max_drones - droneState.drones);
-                take = Math.min(actual, room);
-                if (take <= 0) {
-                    throw abort(commandRefusal('shipDronesAtMax'));
-                }
-            } else {
-                const ship = await getShipHoldsAndCargoForUpdate(playerId, client);
-                if (!ship) {
-                    throw abort(commandRefusal('noShip'));
-                }
-                const used = cargoUsed(ship);
-                const free = ship.holds - used;
-                take = Math.min(actual, free);
-                if (take <= 0) {
-                    throw abort(commandRefusal('insufficientHolds'));
-                }
+        let take: number;
+        if (col === 'drones') {
+            const droneState = await getShipDronesAndMaxForUpdate(playerId, client);
+            if (!droneState) {
+                throw abort(commandRefusal('noShip'));
             }
+            const room = Math.max(0, droneState.max_drones - droneState.drones);
+            take = Math.min(actual, room);
+            if (take <= 0) {
+                throw abort(commandRefusal('shipDronesAtMax'));
+            }
+        } else {
+            const ship = await getShipHoldsAndCargoForUpdate(playerId, client);
+            if (!ship) {
+                throw abort(commandRefusal('noShip'));
+            }
+            const used = cargoUsed(ship);
+            const free = ship.holds - used;
+            take = Math.min(actual, free);
+            if (take <= 0) {
+                throw abort(commandRefusal('insufficientHolds'));
+            }
+        }
 
-            await updatePlanetCommodity(onPlanetId, col, -take, client);
-            await incrementShipCommodity(playerId, col, take, client);
-            return take;
-        },
-        async (toTake) => {
-            const planetRemaining = await getPlanetCommodityRemaining(onPlanetId, col);
-            const shipCommodity = await readShipCommodity(playerId, col);
+        await updatePlanetCommodity(onPlanetId, col, -take, client);
+        await incrementShipCommodity(playerId, col, take, client);
+        return take;
+    };
+    return mutateAndReply(takeFromPlanet, async (toTake) => {
+        const planetRemaining = await getPlanetCommodityRemaining(onPlanetId, col);
+        const shipCommodity = await readShipCommodity(playerId, col);
 
-            return {
-                outcome: 'ok',
-                quantity: toTake,
-                commodity: col,
-                planetCommodity: planetRemaining ?? 0,
-                shipCommodity,
-            };
-        },
-    );
+        return {
+            outcome: 'ok',
+            quantity: toTake,
+            commodity: col,
+            planetCommodity: planetRemaining ?? 0,
+            shipCommodity,
+        };
+    });
 }
 
 export async function serveLeaveCommodity(
@@ -665,59 +666,56 @@ export async function serveLeaveCommodity(
         return commandRefusal('notOnPlanet');
     }
 
-    return mutateAndReply(
-        async (client, abort) => {
-            let onShip: number;
-            if (col === 'drones') {
-                const droneState = await getShipDronesAndMaxForUpdate(playerId, client);
-                if (!droneState) {
-                    throw abort(commandRefusal('noShip'));
-                }
-                onShip = droneState.drones;
-            } else {
-                const ship = await getShipHoldsAndCargoForUpdate(playerId, client);
-                if (!ship) {
-                    throw abort(commandRefusal('noShip'));
-                }
-                onShip =
-                    col === 'fuel'
-                        ? ship.fuel
-                        : col === 'organics'
-                          ? ship.organics
-                          : ship.equipment;
+    const leaveOnPlanet = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'LeaveCommodity'>>,
+    ) => {
+        let onShip: number;
+        if (col === 'drones') {
+            const droneState = await getShipDronesAndMaxForUpdate(playerId, client);
+            if (!droneState) {
+                throw abort(commandRefusal('noShip'));
             }
-            if (onShip <= 0) {
-                throw abort(commandRefusal('insufficientCargo', { commodity: col }));
+            onShip = droneState.drones;
+        } else {
+            const ship = await getShipHoldsAndCargoForUpdate(playerId, client);
+            if (!ship) {
+                throw abort(commandRefusal('noShip'));
             }
+            onShip =
+                col === 'fuel' ? ship.fuel : col === 'organics' ? ship.organics : ship.equipment;
+        }
+        if (onShip <= 0) {
+            throw abort(commandRefusal('insufficientCargo', { commodity: col }));
+        }
 
-            const capacity = await getPlanetCommodityCapacity(onPlanetId, col, client);
-            if (!capacity) {
-                throw abort(commandRefusal('planetGone'));
-            }
-            const room = Math.max(0, capacity.max - capacity.current);
-            if (room <= 0) {
-                throw abort(commandRefusal('planetAtMax', { commodity: col }));
-            }
-            const requested = quantity === -1 ? onShip : quantity;
-            const leave = Math.min(requested, onShip, room);
+        const capacity = await getPlanetCommodityCapacity(onPlanetId, col, client);
+        if (!capacity) {
+            throw abort(commandRefusal('planetGone'));
+        }
+        const room = Math.max(0, capacity.max - capacity.current);
+        if (room <= 0) {
+            throw abort(commandRefusal('planetAtMax', { commodity: col }));
+        }
+        const requested = quantity === -1 ? onShip : quantity;
+        const leave = Math.min(requested, onShip, room);
 
-            await incrementShipCommodity(playerId, col, -leave, client);
-            await updatePlanetCommodity(onPlanetId, col, leave, client);
-            return leave;
-        },
-        async (actual) => {
-            const planetRemaining = await getPlanetCommodityRemaining(onPlanetId, col);
-            const shipCommodity = await readShipCommodity(playerId, col);
+        await incrementShipCommodity(playerId, col, -leave, client);
+        await updatePlanetCommodity(onPlanetId, col, leave, client);
+        return leave;
+    };
+    return mutateAndReply(leaveOnPlanet, async (actual) => {
+        const planetRemaining = await getPlanetCommodityRemaining(onPlanetId, col);
+        const shipCommodity = await readShipCommodity(playerId, col);
 
-            return {
-                outcome: 'ok',
-                quantity: actual,
-                commodity: col,
-                planetCommodity: planetRemaining ?? 0,
-                shipCommodity,
-            };
-        },
-    );
+        return {
+            outcome: 'ok',
+            quantity: actual,
+            commodity: col,
+            planetCommodity: planetRemaining ?? 0,
+            shipCommodity,
+        };
+    });
 }
 
 export async function serveChangePopulation(
@@ -820,60 +818,56 @@ export async function serveClaimPlanet(
         ? previousOwner.owner_clan_id !== claimingClan.id
         : previousOwner.owner_player_id !== playerId;
 
-    return mutateAndReply(
-        async (client) => {
-            if (claimingClan) {
-                await setPlanetOwnership(onPlanetId, null, claimingClan.id, client);
-            } else {
-                await setPlanetOwnership(onPlanetId, playerId, null, client);
-            }
-            if (ownerChanged) {
-                await recordGameEvent(
-                    player.universeId,
-                    {
-                        kind: 'planet_claimed',
-                        planet: { planetId: onPlanetId, name: planetName },
-                        sectorNumber: previousOwner.sector_number,
-                        claimedBy: { playerId, name: player.name },
-                        owner: newOwner,
-                    },
-                    client,
-                );
-            }
-            return true;
-        },
-        async () => {
-            const { notifyAndMail } = await import('../services/notify.js');
-            const body = `${player.name} claimed planet ${planetName} in sector ${previousOwner.sector_number}.`;
-            if (
-                previousOwner.owner_player_id !== null &&
-                previousOwner.owner_player_id !== playerId
-            ) {
+    const transferOwnership = async (client: PoolClient) => {
+        if (claimingClan) {
+            await setPlanetOwnership(onPlanetId, null, claimingClan.id, client);
+        } else {
+            await setPlanetOwnership(onPlanetId, playerId, null, client);
+        }
+        if (ownerChanged) {
+            await recordGameEvent(
+                player.universeId,
+                {
+                    kind: 'planet_claimed',
+                    planet: { planetId: onPlanetId, name: planetName },
+                    sectorNumber: previousOwner.sector_number,
+                    claimedBy: { playerId, name: player.name },
+                    owner: newOwner,
+                },
+                client,
+            );
+        }
+        return true;
+    };
+    const notifyPreviousOwnerAndReply = async (): Promise<CommandResult<'ClaimPlanet'>> => {
+        const { notifyAndMail } = await import('../services/notify.js');
+        const body = `${player.name} claimed planet ${planetName} in sector ${previousOwner.sector_number}.`;
+        if (previousOwner.owner_player_id !== null && previousOwner.owner_player_id !== playerId) {
+            await notifyAndMail({
+                recipientId: previousOwner.owner_player_id,
+                sender: { kind: 'player', playerId, displayName: player.name },
+                kind: 'planet_claimed',
+                body,
+            });
+        } else if (
+            previousOwner.owner_clan_id !== null &&
+            previousOwner.owner_clan_id !== playerClanId
+        ) {
+            const { getClanMembers } = await import('../db/queries/clan.js');
+            const members = await getClanMembers(previousOwner.owner_clan_id);
+            for (const m of members) {
+                if (m.id === playerId) continue;
                 await notifyAndMail({
-                    recipientId: previousOwner.owner_player_id,
+                    recipientId: m.id,
                     sender: { kind: 'player', playerId, displayName: player.name },
                     kind: 'planet_claimed',
                     body,
                 });
-            } else if (
-                previousOwner.owner_clan_id !== null &&
-                previousOwner.owner_clan_id !== playerClanId
-            ) {
-                const { getClanMembers } = await import('../db/queries/clan.js');
-                const members = await getClanMembers(previousOwner.owner_clan_id);
-                for (const m of members) {
-                    if (m.id === playerId) continue;
-                    await notifyAndMail({
-                        recipientId: m.id,
-                        sender: { kind: 'player', playerId, displayName: player.name },
-                        kind: 'planet_claimed',
-                        body,
-                    });
-                }
             }
-            return { outcome: 'ok', planetId: onPlanetId, planetName, ownership };
-        },
-    );
+        }
+        return { outcome: 'ok', planetId: onPlanetId, planetName, ownership };
+    };
+    return mutateAndReply(transferOwnership, notifyPreviousOwnerAndReply);
 }
 
 export async function serveListPlanets(playerId: number): Promise<CommandResult<'ListPlanets'>> {

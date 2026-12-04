@@ -42,7 +42,8 @@ import { refreshSectorObservation } from '../services/sector-observations.js';
 import { getPlayerClanId, getClanTotalReputation } from '../db/queries/clan.js';
 import { pvfigsAttackerDeltas, pvfigsMatchup } from '../services/combat-rewards.js';
 import { formatOwner, ownershipFrom } from '../services/owner-format.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 export async function serveListDeployedDrones(
     playerId: number,
@@ -119,91 +120,98 @@ export async function serveDeployDrones(
         throw new Error('Sector not found');
     }
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const shipInfo = await getShipDronesAndMaxForUpdate(playerId, client);
-            if (!shipInfo) throw abort({ outcome: 'noShip' });
+    const applyDeployment = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'DeployDrones'>>,
+    ) => {
+        const shipInfo = await getShipDronesAndMaxForUpdate(playerId, client);
+        if (!shipInfo) throw abort({ outcome: 'noShip' });
 
-            const shipDrones = shipInfo.drones;
-            const maxDrones = shipInfo.max_drones ?? 0;
+        const shipDrones = shipInfo.drones;
+        const maxDrones = shipInfo.max_drones ?? 0;
 
-            const sectorDbId = deploySectorDbId;
+        const sectorDbId = deploySectorDbId;
 
-            const existing = await getSectorDronesRowForUpdate(sectorDbId, client);
+        const existing = await getSectorDronesRowForUpdate(sectorDbId, client);
 
-            let currentInSector = 0;
-            let ownershipConverting = false;
-            if (existing) {
-                const friendly =
-                    existing.owner_player_id === playerId ||
-                    (playerClanId !== null && existing.owner_clan_id === playerClanId);
-                if (!friendly) {
-                    throw abort(commandRefusal('hostileDronesPresent'));
-                }
-                const matchesDeploy =
-                    (ownership === 'personal' && existing.owner_player_id === playerId) ||
-                    (ownership === 'clan' && existing.owner_clan_id === playerClanId);
-                ownershipConverting = !matchesDeploy;
-                currentInSector = existing.quantity;
+        let currentInSector = 0;
+        let ownershipConverting = false;
+        if (existing) {
+            const friendly =
+                existing.owner_player_id === playerId ||
+                (playerClanId !== null && existing.owner_clan_id === playerClanId);
+            if (!friendly) {
+                throw abort(commandRefusal('hostileDronesPresent'));
             }
+            const matchesDeploy =
+                (ownership === 'personal' && existing.owner_player_id === playerId) ||
+                (ownership === 'clan' && existing.owner_clan_id === playerClanId);
+            ownershipConverting = !matchesDeploy;
+            currentInSector = existing.quantity;
+        }
 
-            // -1 = accept default: leave the minimum required so ship is filled to max.
-            if (target === -1) {
-                target = Math.max(0, shipDrones + currentInSector - maxDrones);
-            }
+        // -1 = accept default: leave the minimum required so ship is filled to max.
+        if (target === -1) {
+            target = Math.max(0, shipDrones + currentInSector - maxDrones);
+        }
 
-            const delta = target - currentInSector;
+        const delta = target - currentInSector;
 
-            if (delta > 0 && delta > shipDrones) {
-                throw abort(commandRefusal('notEnoughDrones', { have: shipDrones, wanted: delta }));
-            }
+        if (delta > 0 && delta > shipDrones) {
+            throw abort(commandRefusal('notEnoughDrones', { have: shipDrones, wanted: delta }));
+        }
 
-            if (delta < 0 && shipDrones - delta > maxDrones) {
-                throw abort(commandRefusal('dronesAtCapacity', { room: maxDrones - shipDrones }));
-            }
+        if (delta < 0 && shipDrones - delta > maxDrones) {
+            throw abort(commandRefusal('dronesAtCapacity', { room: maxDrones - shipDrones }));
+        }
 
-            const updatedShipDrones = shipDrones - delta;
-            await setShipDrones(playerId, updatedShipDrones, client);
+        const updatedShipDrones = shipDrones - delta;
+        await setShipDrones(playerId, updatedShipDrones, client);
 
-            const ownerPlayerArg = ownership === 'personal' ? playerId : null;
-            const ownerClanArg = ownership === 'clan' ? playerClanId : null;
+        const ownerPlayerArg = ownership === 'personal' ? playerId : null;
+        const ownerClanArg = ownership === 'clan' ? playerClanId : null;
 
-            if (target === 0 && existing) {
-                await deleteSectorDrones(sectorDbId, client);
-            } else if (existing && ownershipConverting) {
-                await updateSectorDroneOwnerAndQuantity(
-                    sectorDbId,
-                    ownerPlayerArg,
-                    ownerClanArg,
-                    target,
-                    client,
-                );
-            } else if (existing) {
-                await updateSectorDroneQuantity(sectorDbId, target, client);
-            } else if (target > 0) {
-                await insertSectorDrones(sectorDbId, ownerPlayerArg, ownerClanArg, target, client);
-            }
+        if (target === 0 && existing) {
+            await deleteSectorDrones(sectorDbId, client);
+        } else if (existing && ownershipConverting) {
+            await updateSectorDroneOwnerAndQuantity(
+                sectorDbId,
+                ownerPlayerArg,
+                ownerClanArg,
+                target,
+                client,
+            );
+        } else if (existing) {
+            await updateSectorDroneQuantity(sectorDbId, target, client);
+        } else if (target > 0) {
+            await insertSectorDrones(sectorDbId, ownerPlayerArg, ownerClanArg, target, client);
+        }
 
-            return { updatedShipDrones, delta };
-        },
-        async ({ updatedShipDrones, delta }) => {
-            await refreshSectorObservation(playerId, deploySectorDbId);
-            if (delta !== 0) {
-                void broadcastToSectorObservers(playerId, {
-                    type: Events.SectorDefensesChanged.name,
-                    playerName: player.name,
-                    subject: 'drones',
-                    change:
-                        delta > 0 ? 'deployed' : target === 0 ? 'collectedAll' : 'collectedSome',
-                });
-            }
-            return {
-                outcome: 'ok' as const,
-                sectorDrones: target,
-                shipDrones: updatedShipDrones,
-            };
-        },
-    );
+        return { updatedShipDrones, delta };
+    };
+    const broadcastAndReply = async ({
+        updatedShipDrones,
+        delta,
+    }: {
+        updatedShipDrones: number;
+        delta: number;
+    }) => {
+        await refreshSectorObservation(playerId, deploySectorDbId);
+        if (delta !== 0) {
+            void broadcastToSectorObservers(playerId, {
+                type: Events.SectorDefensesChanged.name,
+                playerName: player.name,
+                subject: 'drones',
+                change: delta > 0 ? 'deployed' : target === 0 ? 'collectedAll' : 'collectedSome',
+            });
+        }
+        return {
+            outcome: 'ok' as const,
+            sectorDrones: target,
+            shipDrones: updatedShipDrones,
+        };
+    };
+    return mutateAndReply(applyDeployment, broadcastAndReply);
 }
 
 export async function serveAttackSectorDrones(
@@ -223,142 +231,144 @@ export async function serveAttackSectorDrones(
 
     const sectorDbId = await getSectorDbId(sectorId, universeId);
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const shipDrones = await getShipDronesForUpdate(playerId, client);
-            if (shipDrones === undefined) throw abort({ outcome: 'noShip' });
+    const resolveAttack = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'AttackSectorDrones'>>,
+    ) => {
+        const shipDrones = await getShipDronesForUpdate(playerId, client);
+        if (shipDrones === undefined) throw abort({ outcome: 'noShip' });
 
-            if (dronesToAttack > shipDrones) {
-                throw abort(commandRefusal('notEnoughDrones', { have: shipDrones }));
-            }
+        if (dronesToAttack > shipDrones) {
+            throw abort(commandRefusal('notEnoughDrones', { have: shipDrones }));
+        }
 
-            const maxDroneAttack = await getShipMaxDroneAttack(playerId, client);
-            if (dronesToAttack > maxDroneAttack) {
-                throw abort(commandRefusal('exceedsMaxDroneAttack', { max: maxDroneAttack }));
-            }
+        const maxDroneAttack = await getShipMaxDroneAttack(playerId, client);
+        if (dronesToAttack > maxDroneAttack) {
+            throw abort(commandRefusal('exceedsMaxDroneAttack', { max: maxDroneAttack }));
+        }
 
-            if (!sectorDbId) {
-                throw new Error('Sector not found');
-            }
-            const existing = await getSectorDronesRowForUpdate(sectorDbId, client);
-            if (!existing || existing.quantity <= 0) {
-                // The drones went away while the player was deciding: the encounter is over.
-                await leaveEncounter(playerId);
-                throw abort({
-                    outcome: 'ok',
-                    victory: true,
-                    dronesLost: 0,
-                    sectorDronesRemaining: 0,
-                    shipDrones,
-                });
-            }
-
-            const sectorDroneQty = existing.quantity;
-            const ownerId = existing.owner_player_id;
-            const ownerClanId = existing.owner_clan_id;
-
-            const k = Math.min(dronesToAttack, sectorDroneQty);
-            const newShipDrones = shipDrones - k;
-            const newSectorDrones = sectorDroneQty - k;
-            const victory = dronesToAttack >= sectorDroneQty;
-
-            await setShipDrones(playerId, newShipDrones, client);
-
-            if (newSectorDrones <= 0) {
-                await deleteSectorDrones(sectorDbId, client);
-            } else {
-                await updateSectorDroneQuantity(sectorDbId, newSectorDrones, client);
-            }
-
-            let repApplied = 0;
-            let expApplied = 0;
-            if (k > 0) {
-                const playerSnap = await getPlayerRepExpForUpdate(playerId, client);
-                let ownerAlign = 0;
-                if (ownerId !== null) {
-                    ownerAlign = await getPlayerReputationForUpdate(ownerId, client);
-                } else if (ownerClanId !== null) {
-                    ownerAlign = await getClanTotalReputation(ownerClanId, client);
-                }
-                const matchup = pvfigsMatchup(playerSnap.reputation, ownerAlign);
-                const deltas = pvfigsAttackerDeltas({
-                    playerDronesLost: k,
-                    ownerAlign,
-                    matchup,
-                });
-                repApplied = deltas.reputationDelta;
-                expApplied = deltas.experienceDelta;
-                if (deltas.experienceDelta !== 0 || deltas.reputationDelta !== 0) {
-                    await adjustReputationAndExperience(
-                        playerId,
-                        deltas.reputationDelta,
-                        deltas.experienceDelta,
-                        client,
-                    );
-                }
-            }
-
-            return {
-                ownerId,
-                ownerClanId,
-                k,
-                newShipDrones,
-                newSectorDrones,
-                victory,
-                repApplied,
-                expApplied,
-            };
-        },
-        async (result) => {
-            const { ownerId, ownerClanId, k, newShipDrones, newSectorDrones, victory } = result;
-            if (victory) await leaveEncounter(playerId);
-
-            const mails = [
-                {
-                    kind: 'drones_attacked',
-                    body: `Report Sector ${sectorId}: ${player.name} is attacking!`,
-                },
-            ];
-            if (k > 0) {
-                mails.push({
-                    kind: 'drones_destroyed',
-                    body: `${player.name} destroyed ${k} of your drones in sector ${sectorId}`,
-                });
-            }
-            const recipients = await notifyDefenseOwners({
-                ownerPlayerId: ownerId,
-                ownerClanId,
-                excludePlayerId: playerId,
-                event: {
-                    type: Events.SectorDronesReported.name,
-                    event: victory ? 'destroyed' : 'attacked',
-                    sector: sectorId,
-                    dronesLost: k,
-                    dronesRemaining: newSectorDrones,
-                    intruderName: player.name,
-                },
-                mailSubject: 'Deployed Drones',
-                mails,
+        if (!sectorDbId) {
+            throw new Error('Sector not found');
+        }
+        const existing = await getSectorDronesRowForUpdate(sectorDbId, client);
+        if (!existing || existing.quantity <= 0) {
+            // The drones went away while the player was deciding: the encounter is over.
+            await leaveEncounter(playerId);
+            throw abort({
+                outcome: 'ok',
+                victory: true,
+                dronesLost: 0,
+                sectorDronesRemaining: 0,
+                shipDrones,
             });
-            if (sectorDbId !== undefined && sectorDbId !== null) {
-                for (const rid of recipients) {
-                    await refreshSectorObservation(rid, sectorDbId);
-                }
+        }
+
+        const sectorDroneQty = existing.quantity;
+        const ownerId = existing.owner_player_id;
+        const ownerClanId = existing.owner_clan_id;
+
+        const k = Math.min(dronesToAttack, sectorDroneQty);
+        const newShipDrones = shipDrones - k;
+        const newSectorDrones = sectorDroneQty - k;
+        const victory = dronesToAttack >= sectorDroneQty;
+
+        await setShipDrones(playerId, newShipDrones, client);
+
+        if (newSectorDrones <= 0) {
+            await deleteSectorDrones(sectorDbId, client);
+        } else {
+            await updateSectorDroneQuantity(sectorDbId, newSectorDrones, client);
+        }
+
+        let repApplied = 0;
+        let expApplied = 0;
+        if (k > 0) {
+            const playerSnap = await getPlayerRepExpForUpdate(playerId, client);
+            let ownerAlign = 0;
+            if (ownerId !== null) {
+                ownerAlign = await getPlayerReputationForUpdate(ownerId, client);
+            } else if (ownerClanId !== null) {
+                ownerAlign = await getClanTotalReputation(ownerClanId, client);
             }
-            if (sectorDbId !== undefined && sectorDbId !== null) {
-                await refreshSectorObservation(playerId, sectorDbId);
+            const matchup = pvfigsMatchup(playerSnap.reputation, ownerAlign);
+            const deltas = pvfigsAttackerDeltas({
+                playerDronesLost: k,
+                ownerAlign,
+                matchup,
+            });
+            repApplied = deltas.reputationDelta;
+            expApplied = deltas.experienceDelta;
+            if (deltas.experienceDelta !== 0 || deltas.reputationDelta !== 0) {
+                await adjustReputationAndExperience(
+                    playerId,
+                    deltas.reputationDelta,
+                    deltas.experienceDelta,
+                    client,
+                );
             }
-            return {
-                outcome: 'ok' as const,
-                victory,
+        }
+
+        return {
+            ownerId,
+            ownerClanId,
+            k,
+            newShipDrones,
+            newSectorDrones,
+            victory,
+            repApplied,
+            expApplied,
+        };
+    };
+    const notifyOwnersAndReply = async (result: Awaited<ReturnType<typeof resolveAttack>>) => {
+        const { ownerId, ownerClanId, k, newShipDrones, newSectorDrones, victory } = result;
+        if (victory) await leaveEncounter(playerId);
+
+        const mails = [
+            {
+                kind: 'drones_attacked',
+                body: `Report Sector ${sectorId}: ${player.name} is attacking!`,
+            },
+        ];
+        if (k > 0) {
+            mails.push({
+                kind: 'drones_destroyed',
+                body: `${player.name} destroyed ${k} of your drones in sector ${sectorId}`,
+            });
+        }
+        const recipients = await notifyDefenseOwners({
+            ownerPlayerId: ownerId,
+            ownerClanId,
+            excludePlayerId: playerId,
+            event: {
+                type: Events.SectorDronesReported.name,
+                event: victory ? 'destroyed' : 'attacked',
+                sector: sectorId,
                 dronesLost: k,
-                sectorDronesRemaining: newSectorDrones,
-                shipDrones: newShipDrones,
-                expDelta: result.expApplied,
-                repDelta: result.repApplied,
-            };
-        },
-    );
+                dronesRemaining: newSectorDrones,
+                intruderName: player.name,
+            },
+            mailSubject: 'Deployed Drones',
+            mails,
+        });
+        if (sectorDbId !== undefined && sectorDbId !== null) {
+            for (const rid of recipients) {
+                await refreshSectorObservation(rid, sectorDbId);
+            }
+        }
+        if (sectorDbId !== undefined && sectorDbId !== null) {
+            await refreshSectorObservation(playerId, sectorDbId);
+        }
+        return {
+            outcome: 'ok' as const,
+            victory,
+            dronesLost: k,
+            sectorDronesRemaining: newSectorDrones,
+            shipDrones: newShipDrones,
+            expDelta: result.expApplied,
+            repDelta: result.repApplied,
+        };
+    };
+    return mutateAndReply(resolveAttack, notifyOwnersAndReply);
 }
 
 export async function serveSurrender(playerId: number): Promise<CommandResult<'Surrender'>> {

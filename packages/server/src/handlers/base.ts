@@ -40,7 +40,8 @@ import { notifyTurnChange } from '../services/notify.js';
 import { arriveInSector } from '../services/arrival.js';
 import { getDeployedDronesByOwnerBySector } from '../db/queries/drones.js';
 import { getCurrentPlanetBase } from '../services/planet-base-construction.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 function level1Of(reqs: unknown): BaseLevelRequirement | null {
     if (!Array.isArray(reqs) || reqs.length === 0) return null;
@@ -130,57 +131,58 @@ export async function serveBuildBase(playerId: number): Promise<CommandResult<'B
         return commandRefusal('notOnPlanet');
     }
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const existing = await getCurrentPlanetBase(onPlanetId, client);
-            if (existing) {
-                throw abort(
-                    commandRefusal(existing.level >= 1 ? 'baseExists' : 'baseUnderConstruction'),
-                );
-            }
+    const consumeMaterialsAndStart = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'BuildBase'>>,
+    ) => {
+        const existing = await getCurrentPlanetBase(onPlanetId, client);
+        if (existing) {
+            throw abort(
+                commandRefusal(existing.level >= 1 ? 'baseExists' : 'baseUnderConstruction'),
+            );
+        }
 
-            const classInfo = await getPlanetClassInfo(onPlanetId, client);
-            const level1 = level1Of(classInfo?.base_requirements);
-            if (!classInfo || !level1) {
-                throw new Error('Planet type missing base requirements');
-            }
+        const classInfo = await getPlanetClassInfo(onPlanetId, client);
+        const level1 = level1Of(classInfo?.base_requirements);
+        if (!classInfo || !level1) {
+            throw new Error('Planet type missing base requirements');
+        }
 
-            const stock = await getPlanetCommodityStockForUpdate(onPlanetId, client);
-            if (!stock) {
-                throw abort(commandRefusal('planetGone'));
-            }
-            const totalColos = await getPlanetTotalColonists(onPlanetId, client);
-            const colosRequired = level1.colos;
+        const stock = await getPlanetCommodityStockForUpdate(onPlanetId, client);
+        if (!stock) {
+            throw abort(commandRefusal('planetGone'));
+        }
+        const totalColos = await getPlanetTotalColonists(onPlanetId, client);
+        const colosRequired = level1.colos;
 
-            const shortfall = {
-                fuel: Math.max(0, level1.fuel - stock.fuel),
-                org: Math.max(0, level1.org - stock.organics),
-                equ: Math.max(0, level1.equ - stock.equipment),
-                colos: Math.max(0, colosRequired - totalColos),
-            };
-            if (Object.values(shortfall).some((short) => short > 0)) {
-                throw abort(commandRefusal('insufficientMaterials', shortfall));
-            }
+        const shortfall = {
+            fuel: Math.max(0, level1.fuel - stock.fuel),
+            org: Math.max(0, level1.org - stock.organics),
+            equ: Math.max(0, level1.equ - stock.equipment),
+            colos: Math.max(0, colosRequired - totalColos),
+        };
+        if (Object.values(shortfall).some((short) => short > 0)) {
+            throw abort(commandRefusal('insufficientMaterials', shortfall));
+        }
 
-            // Colonists are required but not consumed.
-            await updatePlanetCommodity(onPlanetId, 'fuel', -level1.fuel, client);
-            await updatePlanetCommodity(onPlanetId, 'organics', -level1.org, client);
-            await updatePlanetCommodity(onPlanetId, 'equipment', -level1.equ, client);
+        // Colonists are required but not consumed.
+        await updatePlanetCommodity(onPlanetId, 'fuel', -level1.fuel, client);
+        await updatePlanetCommodity(onPlanetId, 'organics', -level1.org, client);
+        await updatePlanetCommodity(onPlanetId, 'equipment', -level1.equ, client);
 
-            await insertPlanetBaseConstruction(onPlanetId, 1, level1.days, client);
+        await insertPlanetBaseConstruction(onPlanetId, 1, level1.days, client);
 
-            return { targetLevel: 1, daysRequired: level1.days };
-        },
-        async (result) => {
-            const base = await getCurrentPlanetBase(onPlanetId);
-            return {
-                outcome: 'started',
-                targetLevel: result.targetLevel,
-                daysRequired: result.daysRequired,
-                completesAt: base?.construction_completes_at?.toISOString() ?? '',
-            };
-        },
-    );
+        return { targetLevel: 1, daysRequired: level1.days };
+    };
+    return mutateAndReply(consumeMaterialsAndStart, async (result) => {
+        const base = await getCurrentPlanetBase(onPlanetId);
+        return {
+            outcome: 'started',
+            targetLevel: result.targetLevel,
+            daysRequired: result.daysRequired,
+            completesAt: base?.construction_completes_at?.toISOString() ?? '',
+        };
+    });
 }
 
 export function serveExitBase(): CommandResult<'ExitBase'> {
@@ -414,78 +416,79 @@ export async function serveBwarpBeam(
         };
     }
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const row = await getPlanetBaseTransporterForUpdate(onPlanetId, client);
-            if (!row || row.level < 1 || row.transporter_range < 1) {
-                throw abort(commandRefusal('noTransporter'));
-            }
-            const warps = await getGraph(player.universeId);
-            const hops = shortestHopCount(warps, player.sector, targetSector);
-            if (hops < 0) {
-                throw abort(commandRefusal('noPath'));
-            }
-            if (hops > row.transporter_range) {
-                throw abort(commandRefusal('outOfTransporterRange'));
-            }
-            const planetFuel = await getPlanetFuelForUpdate(onPlanetId, client);
-            const fuelCost = hops * universeConfig.bwarpFuelPerHop;
-            if (planetFuel === undefined || planetFuel < fuelCost) {
-                throw abort(commandRefusal('insufficientPlanetFuel'));
-            }
-            const turnResult = await checkAndDeductTurns(playerId, player.universeId, 1);
-            if (!turnResult.allowed) {
-                throw abort(commandRefusal('insufficientTurns'));
-            }
-            await updatePlanetCommodity(onPlanetId, 'fuel', -fuelCost, client);
-            const targetSectorId = await resolveSectorId(targetSector, player.universeId);
-            await moveShipToSector(playerId, targetSectorId, client);
-            await setOnPlanet(playerId, null, client);
-            await moveToSector(playerId, targetSectorId, client);
-            await markSectorVisited(playerId, targetSectorId, client);
-            return { hops, fuelCost, turnsUsed: turnResult.turnsUsed, targetSectorId };
-        },
-        async (result) => {
-            const fromSector = player.sector;
-            player.sector = targetSector;
-            player.sectorId = result.targetSectorId;
-            broadcastTo(
-                {
-                    type: Events.PlayerMoved.name,
-                    playerId,
-                    playerName: player.name,
-                    sector: targetSector,
-                    direction: 'in',
-                },
-                await sectorObserverClients(player.universeId, targetSector, playerId),
-            );
-            const arrival = await arriveInSector(playerId);
-            if (arrival.kind === 'destroyed') {
-                return { outcome: 'destroyed' as const, reason: 'Destroyed by proximity mine' };
-            }
-            if (result.turnsUsed) {
-                notifyTurnChange(playerId, result.turnsUsed, 'planetary transporter');
-            }
-            if (arrival.kind === 'encounter') {
-                return {
-                    outcome: 'encounter' as const,
-                    ...arrival.sectorData,
-                    ownerId: arrival.ownerId,
-                    ownerName: arrival.ownerName,
-                    shipDrones: arrival.shipDrones,
-                    retreatSector: fromSector,
-                    hops: result.hops,
-                    fuelUsed: result.fuelCost,
-                    turnsUsed: result.turnsUsed,
-                };
-            }
+    const beamShip = async (client: PoolClient, abort: Abort<CommandResult<'BwarpBeam'>>) => {
+        const row = await getPlanetBaseTransporterForUpdate(onPlanetId, client);
+        if (!row || row.level < 1 || row.transporter_range < 1) {
+            throw abort(commandRefusal('noTransporter'));
+        }
+        const warps = await getGraph(player.universeId);
+        const hops = shortestHopCount(warps, player.sector, targetSector);
+        if (hops < 0) {
+            throw abort(commandRefusal('noPath'));
+        }
+        if (hops > row.transporter_range) {
+            throw abort(commandRefusal('outOfTransporterRange'));
+        }
+        const planetFuel = await getPlanetFuelForUpdate(onPlanetId, client);
+        const fuelCost = hops * universeConfig.bwarpFuelPerHop;
+        if (planetFuel === undefined || planetFuel < fuelCost) {
+            throw abort(commandRefusal('insufficientPlanetFuel'));
+        }
+        const turnResult = await checkAndDeductTurns(playerId, player.universeId, 1);
+        if (!turnResult.allowed) {
+            throw abort(commandRefusal('insufficientTurns'));
+        }
+        await updatePlanetCommodity(onPlanetId, 'fuel', -fuelCost, client);
+        const targetSectorId = await resolveSectorId(targetSector, player.universeId);
+        await moveShipToSector(playerId, targetSectorId, client);
+        await setOnPlanet(playerId, null, client);
+        await moveToSector(playerId, targetSectorId, client);
+        await markSectorVisited(playerId, targetSectorId, client);
+        return { hops, fuelCost, turnsUsed: turnResult.turnsUsed, targetSectorId };
+    };
+    const announceArrivalAndReply = async (
+        result: Awaited<ReturnType<typeof beamShip>>,
+    ): Promise<CommandResult<'BwarpBeam'>> => {
+        const fromSector = player.sector;
+        player.sector = targetSector;
+        player.sectorId = result.targetSectorId;
+        broadcastTo(
+            {
+                type: Events.PlayerMoved.name,
+                playerId,
+                playerName: player.name,
+                sector: targetSector,
+                direction: 'in',
+            },
+            await sectorObserverClients(player.universeId, targetSector, playerId),
+        );
+        const arrival = await arriveInSector(playerId);
+        if (arrival.kind === 'destroyed') {
+            return { outcome: 'destroyed' as const, reason: 'Destroyed by proximity mine' };
+        }
+        if (result.turnsUsed) {
+            notifyTurnChange(playerId, result.turnsUsed, 'planetary transporter');
+        }
+        if (arrival.kind === 'encounter') {
             return {
-                outcome: 'beamed' as const,
-                targetSector,
+                outcome: 'encounter' as const,
+                ...arrival.sectorData,
+                ownerId: arrival.ownerId,
+                ownerName: arrival.ownerName,
+                shipDrones: arrival.shipDrones,
+                retreatSector: fromSector,
                 hops: result.hops,
                 fuelUsed: result.fuelCost,
                 turnsUsed: result.turnsUsed,
             };
-        },
-    );
+        }
+        return {
+            outcome: 'beamed' as const,
+            targetSector,
+            hops: result.hops,
+            fuelUsed: result.fuelCost,
+            turnsUsed: result.turnsUsed,
+        };
+    };
+    return mutateAndReply(beamShip, announceArrivalAndReply);
 }

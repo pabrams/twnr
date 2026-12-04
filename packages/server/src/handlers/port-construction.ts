@@ -29,7 +29,14 @@ import {
 import { getPlanetIdsInSectorForUpdate } from '../db/queries/planet.js';
 import { getSectorDbId } from '../db/queries/sector.js';
 import { experienceDeltas, reputationDeltas, scalarDelta } from '../game-config.js';
-import { type CommandResult, type ReplyBody, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import {
+    type Abort,
+    type CommandResult,
+    type ReplyBody,
+    commandRefusal,
+    mutateAndReply,
+} from './command.js';
 
 export async function serveConstructPortInfo(
     playerId: number,
@@ -104,77 +111,78 @@ export async function serveBuildPort(
 
     const cost = PORT_CONSTRUCTION_COSTS[portClass as PortClass];
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const sectorDbId = await getSectorDbId(player.sector, player.universeId);
-            if (sectorDbId === undefined) throw new Error('Sector not found');
+    const startConstruction = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'BuildPort'>>,
+    ) => {
+        const sectorDbId = await getSectorDbId(player.sector, player.universeId);
+        if (sectorDbId === undefined) throw new Error('Sector not found');
 
-            const playerRow = await getCreditsAndClanForUpdate(playerId, client);
-            if (!playerRow) {
-                throw new Error('Player not found');
-            }
-            if (playerRow.credits < cost.credits) {
-                throw abort(commandRefusal('insufficientCredits'));
-            }
+        const playerRow = await getCreditsAndClanForUpdate(playerId, client);
+        if (!playerRow) {
+            throw new Error('Player not found');
+        }
+        if (playerRow.credits < cost.credits) {
+            throw abort(commandRefusal('insufficientCredits'));
+        }
 
-            const existingPort = await getPortAtSector(player.sector, player.universeId, client);
-            if (existingPort) {
-                throw abort(commandRefusal('portExists'));
-            }
-            const existingBuild = await getPortConstructionAtSectorForUpdate(
-                player.sector,
-                player.universeId,
-                client,
-            );
-            if (existingBuild) {
-                throw abort(commandRefusal('constructionInProgress'));
-            }
-            const planetIds = await getPlanetIdsInSectorForUpdate(sectorDbId, client);
-            if (planetIds.length === 0) {
-                throw abort(commandRefusal('noPlanetForConstruction'));
-            }
+        const existingPort = await getPortAtSector(player.sector, player.universeId, client);
+        if (existingPort) {
+            throw abort(commandRefusal('portExists'));
+        }
+        const existingBuild = await getPortConstructionAtSectorForUpdate(
+            player.sector,
+            player.universeId,
+            client,
+        );
+        if (existingBuild) {
+            throw abort(commandRefusal('constructionInProgress'));
+        }
+        const planetIds = await getPlanetIdsInSectorForUpdate(sectorDbId, client);
+        if (planetIds.length === 0) {
+            throw abort(commandRefusal('noPlanetForConstruction'));
+        }
 
-            await deductCredits(playerId, cost.credits, client);
+        await deductCredits(playerId, cost.credits, client);
 
-            const ownerClanId = playerRow.clan_id;
-            const ownerPlayerId = ownerClanId === null ? playerId : null;
-            await insertPortConstruction(
-                sectorDbId,
-                {
-                    builderPlayerId: playerId,
-                    ownerPlayerId,
-                    ownerClanId,
-                    portClass,
-                    portName,
-                    daysRequired: cost.days,
-                },
-                client,
-            );
-
-            const xpEntry = experienceDeltas.amountChangeFor.buildPortByClass;
-            const repEntry = reputationDeltas.amountChangeFor.buildPortByClass;
-            const xpTable = typeof xpEntry === 'object' ? xpEntry : undefined;
-            const repTable = typeof repEntry === 'object' ? repEntry : undefined;
-            const xp = xpTable?.[String(portClass)] ?? 0;
-            const rep = repTable?.[String(portClass)] ?? 0;
-            if (xp !== 0 || rep !== 0) {
-                await adjustReputationAndExperience(playerId, rep, xp, client);
-            }
-
-            return {
+        const ownerClanId = playerRow.clan_id;
+        const ownerPlayerId = ownerClanId === null ? playerId : null;
+        await insertPortConstruction(
+            sectorDbId,
+            {
+                builderPlayerId: playerId,
+                ownerPlayerId,
+                ownerClanId,
                 portClass,
                 portName,
                 daysRequired: cost.days,
-                credits: playerRow.credits - cost.credits,
-                experienceGained: xp,
-                reputationGained: rep,
-            };
-        },
-        (result) => ({
-            outcome: 'started',
-            ...result,
-        }),
-    );
+            },
+            client,
+        );
+
+        const xpEntry = experienceDeltas.amountChangeFor.buildPortByClass;
+        const repEntry = reputationDeltas.amountChangeFor.buildPortByClass;
+        const xpTable = typeof xpEntry === 'object' ? xpEntry : undefined;
+        const repTable = typeof repEntry === 'object' ? repEntry : undefined;
+        const xp = xpTable?.[String(portClass)] ?? 0;
+        const rep = repTable?.[String(portClass)] ?? 0;
+        if (xp !== 0 || rep !== 0) {
+            await adjustReputationAndExperience(playerId, rep, xp, client);
+        }
+
+        return {
+            portClass,
+            portName,
+            daysRequired: cost.days,
+            credits: playerRow.credits - cost.credits,
+            experienceGained: xp,
+            reputationGained: rep,
+        };
+    };
+    return mutateAndReply(startConstruction, (result) => ({
+        outcome: 'started',
+        ...result,
+    }));
 }
 
 async function upgradeInfo(
@@ -237,58 +245,52 @@ export async function serveUpgradePort(
     const unitCost = upgradeUnitCost(data.commodity);
     const totalCost = units * unitCost;
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const port = await getPortUpgradeInfoForUpdate(
-                player.sector,
-                player.universeId,
-                client,
-            );
-            if (!port) {
-                throw abort(commandRefusal('noPortToUpgrade'));
-            }
-            if (port.class === 0 || port.class === 9) {
-                throw abort(commandRefusal('cannotUpgradeSpecialPort'));
-            }
+    const applyUpgrade = async (client: PoolClient, abort: Abort<CommandResult<'UpgradePort'>>) => {
+        const port = await getPortUpgradeInfoForUpdate(player.sector, player.universeId, client);
+        if (!port) {
+            throw abort(commandRefusal('noPortToUpgrade'));
+        }
+        if (port.class === 0 || port.class === 9) {
+            throw abort(commandRefusal('cannotUpgradeSpecialPort'));
+        }
 
-            const credits = (await getCreditsForUpdate(playerId, client)) ?? 0;
-            if (credits < totalCost) {
-                throw abort(commandRefusal('insufficientCredits'));
-            }
+        const credits = (await getCreditsForUpdate(playerId, client)) ?? 0;
+        if (credits < totalCost) {
+            throw abort(commandRefusal('insufficientCredits'));
+        }
 
-            await deductCredits(playerId, totalCost, client);
+        await deductCredits(playerId, totalCost, client);
 
-            await applyPortUpgrade(port.id, data.commodity, units, client);
+        await applyPortUpgrade(port.id, data.commodity, units, client);
 
-            const xpDivisor = scalarDelta(experienceDeltas, 'upgradePortCreditsPerXp') || 3000;
-            const xp = Math.floor(totalCost / xpDivisor);
-            const rep = scalarDelta(reputationDeltas, 'upgradePort');
-            if (xp !== 0 || rep !== 0) {
-                await adjustReputationAndExperience(playerId, rep, xp, client);
-            }
+        const xpDivisor = scalarDelta(experienceDeltas, 'upgradePortCreditsPerXp') || 3000;
+        const xp = Math.floor(totalCost / xpDivisor);
+        const rep = scalarDelta(reputationDeltas, 'upgradePort');
+        if (xp !== 0 || rep !== 0) {
+            await adjustReputationAndExperience(playerId, rep, xp, client);
+        }
 
-            const prefix =
-                data.commodity === 'fuel' ? 'fuel' : data.commodity === 'organics' ? 'org' : 'equ';
-            const stockKey = data.commodity as 'fuel' | 'organics' | 'equipment';
-            const newProd = port[`${prefix}_prod` as 'fuel_prod' | 'org_prod' | 'equ_prod'] + units;
-            const newMax = port[`${prefix}_max` as 'fuel_max' | 'org_max' | 'equ_max'] + units * 10;
-            const newStock = port[stockKey] + units * 10;
+        const prefix =
+            data.commodity === 'fuel' ? 'fuel' : data.commodity === 'organics' ? 'org' : 'equ';
+        const stockKey = data.commodity as 'fuel' | 'organics' | 'equipment';
+        const newProd = port[`${prefix}_prod` as 'fuel_prod' | 'org_prod' | 'equ_prod'] + units;
+        const newMax = port[`${prefix}_max` as 'fuel_max' | 'org_max' | 'equ_max'] + units * 10;
+        const newStock = port[stockKey] + units * 10;
 
-            return {
-                commodity: data.commodity,
-                units,
-                creditsSpent: totalCost,
-                credits: credits - totalCost,
-                experienceGained: xp,
-                reputationGained: rep,
-                newProd,
-                newMax,
-                newStock,
-            };
-        },
-        (result) => ({
-            outcome: 'upgraded',
-            ...result,
-        }),
-    );
+        return {
+            commodity: data.commodity,
+            units,
+            creditsSpent: totalCost,
+            credits: credits - totalCost,
+            experienceGained: xp,
+            reputationGained: rep,
+            newProd,
+            newMax,
+            newStock,
+        };
+    };
+    return mutateAndReply(applyUpgrade, (result) => ({
+        outcome: 'upgraded',
+        ...result,
+    }));
 }

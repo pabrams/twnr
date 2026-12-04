@@ -29,7 +29,8 @@ import {
 } from '../db/queries/mines.js';
 import { getPlayerClanId } from '../db/queries/clan.js';
 import { isFriendlyOwner } from '../services/owner.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 const MINE_TYPE_TO_HARDWARE: Record<MineType, string> = {
     proximity: 'proximity_mine',
@@ -100,90 +101,94 @@ export async function serveDeployMine(
         return commandRefusal('notInClan');
     }
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const existing = await getSectorMineForUpdate(sectorDbId, mineType, client);
-            const currentInSector = existing?.quantity ?? 0;
+    const applyMineDeployment = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'DeployMine'>>,
+    ) => {
+        const existing = await getSectorMineForUpdate(sectorDbId, mineType, client);
+        const currentInSector = existing?.quantity ?? 0;
 
-            // Re-check ownership under lock.
-            if (existing && existing.quantity > 0) {
-                const friendly = isFriendlyOwner(existing, playerId, playerClanId);
-                if (!friendly) {
-                    throw abort(commandRefusal('notYourMines', { mineType }));
-                }
+        // Re-check ownership under lock.
+        if (existing && existing.quantity > 0) {
+            const friendly = isFriendlyOwner(existing, playerId, playerClanId);
+            if (!friendly) {
+                throw abort(commandRefusal('notYourMines', { mineType }));
             }
+        }
 
-            const cap = await getShipHardwareCapacityForUpdate(playerId, hw.id, client);
-            if (!cap) {
-                throw abort(commandRefusal('noShip'));
+        const cap = await getShipHardwareCapacityForUpdate(playerId, hw.id, client);
+        if (!cap) {
+            throw abort(commandRefusal('noShip'));
+        }
+
+        const totalAvailable = currentInSector + cap.current_qty;
+        const minInSector = Math.max(0, totalAvailable - cap.max_qty);
+        const resolvedTarget = target === -1 ? minInSector : target;
+
+        const delta = resolvedTarget - currentInSector;
+
+        if (delta > 0) {
+            if (cap.current_qty < delta) {
+                throw abort(
+                    commandRefusal('insufficientMines', { have: cap.current_qty, mineType }),
+                );
             }
-
-            const totalAvailable = currentInSector + cap.current_qty;
-            const minInSector = Math.max(0, totalAvailable - cap.max_qty);
-            const resolvedTarget = target === -1 ? minInSector : target;
-
-            const delta = resolvedTarget - currentInSector;
-
-            if (delta > 0) {
-                if (cap.current_qty < delta) {
-                    throw abort(
-                        commandRefusal('insufficientMines', { have: cap.current_qty, mineType }),
-                    );
-                }
-                await decrementShipHardwareQuantity(cap.ship_id, hw.id, delta, client);
-            } else if (delta < 0) {
-                const pickup = -delta;
-                if (cap.current_qty + pickup > cap.max_qty) {
-                    throw abort(
-                        commandRefusal('minesAtCapacity', {
-                            room: cap.max_qty - cap.current_qty,
-                            mineType,
-                        }),
-                    );
-                }
-                await upsertShipHardwareQuantity(cap.ship_id, hw.id, pickup, client);
+            await decrementShipHardwareQuantity(cap.ship_id, hw.id, delta, client);
+        } else if (delta < 0) {
+            const pickup = -delta;
+            if (cap.current_qty + pickup > cap.max_qty) {
+                throw abort(
+                    commandRefusal('minesAtCapacity', {
+                        room: cap.max_qty - cap.current_qty,
+                        mineType,
+                    }),
+                );
             }
+            await upsertShipHardwareQuantity(cap.ship_id, hw.id, pickup, client);
+        }
 
-            const ownerPlayerArg = ownership === 'personal' ? playerId : null;
-            const ownerClanArg = ownership === 'clan' ? playerClanId : null;
-            await setSectorMineTo(
-                sectorDbId,
-                mineType,
-                ownerPlayerArg,
-                ownerClanArg,
-                resolvedTarget,
-                client,
-            );
+        const ownerPlayerArg = ownership === 'personal' ? playerId : null;
+        const ownerClanArg = ownership === 'clan' ? playerClanId : null;
+        await setSectorMineTo(
+            sectorDbId,
+            mineType,
+            ownerPlayerArg,
+            ownerClanArg,
+            resolvedTarget,
+            client,
+        );
 
-            return {
-                sectorMines: resolvedTarget,
-                shipMines: cap.current_qty - delta,
-                delta,
-            };
-        },
-        async (result) => {
-            await refreshSectorObservation(playerId, sectorDbId);
-            if (result.delta !== 0) {
-                void broadcastToSectorObservers(playerId, {
-                    type: Events.SectorDefensesChanged.name,
-                    playerName: player.name,
-                    subject: 'mines',
-                    change:
-                        result.delta > 0
-                            ? 'deployed'
-                            : mineType === 'proximity' && result.sectorMines === 0
-                              ? 'collectedAll'
-                              : 'collectedSome',
-                });
-            }
-            return {
-                outcome: 'ok',
-                mineType,
-                sectorMines: result.sectorMines,
-                shipMines: result.shipMines,
-            };
-        },
-    );
+        return {
+            sectorMines: resolvedTarget,
+            shipMines: cap.current_qty - delta,
+            delta,
+        };
+    };
+    const broadcastAndReply = async (
+        result: Awaited<ReturnType<typeof applyMineDeployment>>,
+    ): Promise<CommandResult<'DeployMine'>> => {
+        await refreshSectorObservation(playerId, sectorDbId);
+        if (result.delta !== 0) {
+            void broadcastToSectorObservers(playerId, {
+                type: Events.SectorDefensesChanged.name,
+                playerName: player.name,
+                subject: 'mines',
+                change:
+                    result.delta > 0
+                        ? 'deployed'
+                        : mineType === 'proximity' && result.sectorMines === 0
+                          ? 'collectedAll'
+                          : 'collectedSome',
+            });
+        }
+        return {
+            outcome: 'ok',
+            mineType,
+            sectorMines: result.sectorMines,
+            shipMines: result.shipMines,
+        };
+    };
+    return mutateAndReply(applyMineDeployment, broadcastAndReply);
 }
 
 export async function serveListDeployedMines(
@@ -254,60 +259,61 @@ export async function serveMineDisruptor(
     const hi = Math.max(lo, settings.mine_disruptor_max);
     const removeTarget = lo + Math.floor(Math.random() * (hi - lo + 1));
 
-    return mutateAndReply(
-        async (client) => {
-            const mineRow = await getSectorMineForUpdate(targetSectorDbId, 'proximity', client);
-            const existing = mineRow?.quantity ?? 0;
-            const removed = Math.min(existing, removeTarget);
-            const remaining = existing - removed;
+    const disruptMines = async (client: PoolClient) => {
+        const mineRow = await getSectorMineForUpdate(targetSectorDbId, 'proximity', client);
+        const existing = mineRow?.quantity ?? 0;
+        const removed = Math.min(existing, removeTarget);
+        const remaining = existing - removed;
 
-            if (mineRow) {
-                if (remaining <= 0) {
-                    await deleteSectorMines(targetSectorDbId, 'proximity', client);
-                } else {
-                    await setSectorMineQuantity(targetSectorDbId, 'proximity', remaining, client);
-                }
+        if (mineRow) {
+            if (remaining <= 0) {
+                await deleteSectorMines(targetSectorDbId, 'proximity', client);
+            } else {
+                await setSectorMineQuantity(targetSectorDbId, 'proximity', remaining, client);
             }
+        }
 
-            await decrementShipHardwareByName(playerId, 'mine_disruptor', client);
+        await decrementShipHardwareByName(playerId, 'mine_disruptor', client);
 
-            return {
-                removed,
-                remaining,
-                ownerPlayerId: mineRow?.owner_player_id ?? null,
-                ownerClanId: mineRow?.owner_clan_id ?? null,
-            };
-        },
-        async (result) => {
-            await refreshSectorObservation(playerId, targetSectorDbId);
-            if (result.removed > 0) {
-                await notifyDefenseOwners({
-                    ownerPlayerId: result.ownerPlayerId,
-                    ownerClanId: result.ownerClanId,
-                    excludePlayerId: playerId,
-                    event: {
-                        type: Events.SectorMinesReported.name,
-                        event: 'disrupted',
-                        sector: targetSector,
-                        minesLost: result.removed,
-                        minesRemaining: result.remaining,
-                        intruderName: player.name,
+        return {
+            removed,
+            remaining,
+            ownerPlayerId: mineRow?.owner_player_id ?? null,
+            ownerClanId: mineRow?.owner_clan_id ?? null,
+        };
+    };
+    const notifyOwnersAndReply = async (
+        result: Awaited<ReturnType<typeof disruptMines>>,
+    ): Promise<CommandResult<'MineDisruptor'>> => {
+        await refreshSectorObservation(playerId, targetSectorDbId);
+        if (result.removed > 0) {
+            await notifyDefenseOwners({
+                ownerPlayerId: result.ownerPlayerId,
+                ownerClanId: result.ownerClanId,
+                excludePlayerId: playerId,
+                event: {
+                    type: Events.SectorMinesReported.name,
+                    event: 'disrupted',
+                    sector: targetSector,
+                    minesLost: result.removed,
+                    minesRemaining: result.remaining,
+                    intruderName: player.name,
+                },
+                mailSubject: 'Deployed Mines',
+                mails: [
+                    {
+                        kind: 'mines_disrupted',
+                        body: `Report Sector ${targetSector}: ${player.name} disrupted ${result.removed} of your mines. ${result.remaining} remain.`,
                     },
-                    mailSubject: 'Deployed Mines',
-                    mails: [
-                        {
-                            kind: 'mines_disrupted',
-                            body: `Report Sector ${targetSector}: ${player.name} disrupted ${result.removed} of your mines. ${result.remaining} remain.`,
-                        },
-                    ],
-                });
-            }
-            return {
-                outcome: 'ok',
-                targetSector,
-                minesDisrupted: result.removed,
-                proximityMinesRemaining: result.remaining,
-            };
-        },
-    );
+                ],
+            });
+        }
+        return {
+            outcome: 'ok',
+            targetSector,
+            minesDisrupted: result.removed,
+            proximityMinesRemaining: result.remaining,
+        };
+    };
+    return mutateAndReply(disruptMines, notifyOwnersAndReply);
 }

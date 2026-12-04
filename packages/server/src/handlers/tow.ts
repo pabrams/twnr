@@ -15,7 +15,8 @@ import { getShipTurnsPerWarp } from '../db/queries/ship.js';
 import { getPlayerClanId } from '../db/queries/clan.js';
 import { insertMemo } from '../db/queries/message.js';
 import { notifyAndMail } from '../services/notify.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 export function combinedTurnsPerWarp(selfTpw: number, towedTpw: number): number {
     return selfTpw + 2 * towedTpw;
@@ -114,74 +115,72 @@ export async function serveTowAttach(
 
     const clanId = await getPlayerClanId(playerId);
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const target = await lockTowTarget(data.shipId, client);
-            if (!target) {
-                throw abort(commandRefusal('shipGone'));
+    const attachTowLine = async (client: PoolClient, abort: Abort<CommandResult<'TowAttach'>>) => {
+        const target = await lockTowTarget(data.shipId, client);
+        if (!target) {
+            throw abort(commandRefusal('shipGone'));
+        }
+
+        // Re-verify under lock — a concurrent move could have warped the target away.
+        if (target.ship_sector_id !== player.sectorId) {
+            throw abort(commandRefusal('shipGone'));
+        }
+
+        const isManned = target.pilot_player_id !== null;
+
+        if (isManned) {
+            if (target.ship_drones > 0) {
+                throw abort(commandRefusal('mannedWithDrones'));
             }
-
-            // Re-verify under lock — a concurrent move could have warped the target away.
-            if (target.ship_sector_id !== player.sectorId) {
-                throw abort(commandRefusal('shipGone'));
+        } else {
+            const ownedByPlayer = target.owner_player_id === playerId;
+            const ownedByClan =
+                clanId !== null && target.owner_clan_id !== null && target.owner_clan_id === clanId;
+            if (!ownedByPlayer && !ownedByClan) {
+                throw abort(commandRefusal('notShipOwner'));
             }
+        }
 
-            const isManned = target.pilot_player_id !== null;
+        const selfTpw = player.shipId !== null ? await getShipTurnsPerWarp(playerId, client) : 1;
+        const tpw = combinedTurnsPerWarp(selfTpw, target.ship_turns_per_warp);
 
-            if (isManned) {
-                if (target.ship_drones > 0) {
-                    throw abort(commandRefusal('mannedWithDrones'));
-                }
-            } else {
-                const ownedByPlayer = target.owner_player_id === playerId;
-                const ownedByClan =
-                    clanId !== null &&
-                    target.owner_clan_id !== null &&
-                    target.owner_clan_id === clanId;
-                if (!ownedByPlayer && !ownedByClan) {
-                    throw abort(commandRefusal('notShipOwner'));
-                }
+        await setTowedShip(playerId, data.shipId, client);
+
+        const targetName = isManned
+            ? `${target.pilot_player_name}'s ${
+                  target.ship_type_display_name ?? target.ship_type_name
+              }`
+            : target.ship_name;
+
+        return {
+            tpw,
+            targetName,
+            pilotPlayerId: target.pilot_player_id,
+        };
+    };
+    const notifyPilotAndReply = async (
+        result: Awaited<ReturnType<typeof attachTowLine>>,
+    ): Promise<CommandResult<'TowAttach'>> => {
+        if (result.pilotPlayerId !== null) {
+            if (onlinePlayers[result.pilotPlayerId]) {
+                sendEnvelope(result.pilotPlayerId, {
+                    type: Events.TowAttached.name,
+                    towingName: player.name,
+                });
             }
-
-            const selfTpw =
-                player.shipId !== null ? await getShipTurnsPerWarp(playerId, client) : 1;
-            const tpw = combinedTurnsPerWarp(selfTpw, target.ship_turns_per_warp);
-
-            await setTowedShip(playerId, data.shipId, client);
-
-            const targetName = isManned
-                ? `${target.pilot_player_name}'s ${
-                      target.ship_type_display_name ?? target.ship_type_name
-                  }`
-                : target.ship_name;
-
-            return {
-                tpw,
-                targetName,
-                pilotPlayerId: target.pilot_player_id,
-            };
-        },
-        async (result) => {
-            if (result.pilotPlayerId !== null) {
-                if (onlinePlayers[result.pilotPlayerId]) {
-                    sendEnvelope(result.pilotPlayerId, {
-                        type: Events.TowAttached.name,
-                        towingName: player.name,
-                    });
-                }
-                await insertMemo(
-                    result.pilotPlayerId,
-                    playerId,
-                    null,
-                    'tow',
-                    `I attached a tow line to your ship in sector ${player.sector}.`,
-                );
-            }
-            return {
-                outcome: 'ok' as const,
-                targetName: result.targetName,
-                turnsPerWarp: result.tpw,
-            };
-        },
-    );
+            await insertMemo(
+                result.pilotPlayerId,
+                playerId,
+                null,
+                'tow',
+                `I attached a tow line to your ship in sector ${player.sector}.`,
+            );
+        }
+        return {
+            outcome: 'ok' as const,
+            targetName: result.targetName,
+            turnsPerWarp: result.tpw,
+        };
+    };
+    return mutateAndReply(attachTowLine, notifyPilotAndReply);
 }

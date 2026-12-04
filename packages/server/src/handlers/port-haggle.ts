@@ -27,7 +27,8 @@ import { checkAndDeductTurns } from '../turn-logic.js';
 import { cargoUsed, formatCargo } from './cargo-utils.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { experienceDeltas, scalarDelta } from '../game-config.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 type HaggleSession = {
     playerId: number;
@@ -229,92 +230,96 @@ async function settleTrade(
     session: HaggleSession,
     agreedTotal: number,
 ): Promise<CommandResult<'HaggleAccept'>> {
-    return mutateAndReply(
-        async (client, abort) => {
-            // Session state may be stale — re-verify everything under lock.
-            const currentSector = await getCurrentSector(playerId, client);
-            if (currentSector !== session.sectorNumber) {
-                clearHaggleSession(playerId);
-                throw abort(commandRefusal('haggleCancelledMoved'));
-            }
-            const port = await getPortTradeInfoForUpdate(
-                session.sectorNumber,
-                session.universeId,
-                client,
-            );
-            if (!port) {
-                clearHaggleSession(playerId);
-                throw abort(commandRefusal('noPortHere'));
-            }
-
-            const col = session.commodity as Commodity;
-            const stock = port[col];
-            const max = port[MAX_COL[col]];
-            const cargo = await getShipCargoWithCreditsForUpdate(playerId, client);
-            if (!cargo) {
-                clearHaggleSession(playerId);
-                throw new Error('Player not found');
-            }
-
-            let turnsUsed: number | undefined;
-            if (session.action === 'buy') {
-                const turn = await checkAndDeductTurns(playerId, session.universeId, 1, client);
-                if (!turn.allowed) {
-                    throw abort(commandRefusal('insufficientTurns'));
-                }
-                turnsUsed = turn.turnsUsed;
-
-                if (cargo.credits < agreedTotal) {
-                    throw abort(commandRefusal('insufficientCredits'));
-                }
-                if (stock < session.quantity) {
-                    clearHaggleSession(playerId);
-                    throw abort(commandRefusal('portChangedMidHaggle'));
-                }
-                if (cargoUsed(cargo) + session.quantity > cargo.cargo_limit) {
-                    throw abort(commandRefusal('insufficientHolds'));
-                }
-
-                await adjustPortCommodity(port.port_id, col, -session.quantity, client);
-                await incrementShipCommodity(playerId, col, session.quantity, client);
-                await deductCredits(playerId, agreedTotal, client);
-                cargo[col] += session.quantity;
-                cargo.credits -= agreedTotal;
-            } else {
-                if (cargo[col] < session.quantity) {
-                    throw abort(commandRefusal('insufficientCargo'));
-                }
-                if (stock + session.quantity > max) {
-                    clearHaggleSession(playerId);
-                    throw abort(commandRefusal('portChangedMidHaggle'));
-                }
-
-                await adjustPortCommodity(port.port_id, col, session.quantity, client);
-                await incrementShipCommodity(playerId, col, -session.quantity, client);
-                await addCredits(playerId, agreedTotal, client);
-                cargo[col] -= session.quantity;
-                cargo.credits += agreedTotal;
-            }
-
-            const xpDelta = scalarDelta(experienceDeltas, 'portTrade');
-            if (xpDelta !== 0) {
-                await adjustReputationAndExperience(playerId, 0, xpDelta, client);
-            }
-
-            const used = cargoUsed(cargo);
-            return {
-                finalTotal: agreedTotal,
-                credits: cargo.credits,
-                cargo: formatCargo(cargo),
-                emptyHolds: Math.max(0, cargo.cargo_limit - used),
-                turnsUsed,
-                expDelta: xpDelta,
-            };
-        },
-        (result) => {
+    const executeAgreedTrade = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'HaggleAccept'>>,
+    ) => {
+        // Session state may be stale — re-verify everything under lock.
+        const currentSector = await getCurrentSector(playerId, client);
+        if (currentSector !== session.sectorNumber) {
             clearHaggleSession(playerId);
-            if (result.turnsUsed) notifyTurnChange(playerId, result.turnsUsed, 'trading');
-            return { outcome: 'accepted' as const, ...result, repDelta: 0 };
-        },
-    );
+            throw abort(commandRefusal('haggleCancelledMoved'));
+        }
+        const port = await getPortTradeInfoForUpdate(
+            session.sectorNumber,
+            session.universeId,
+            client,
+        );
+        if (!port) {
+            clearHaggleSession(playerId);
+            throw abort(commandRefusal('noPortHere'));
+        }
+
+        const col = session.commodity as Commodity;
+        const stock = port[col];
+        const max = port[MAX_COL[col]];
+        const cargo = await getShipCargoWithCreditsForUpdate(playerId, client);
+        if (!cargo) {
+            clearHaggleSession(playerId);
+            throw new Error('Player not found');
+        }
+
+        let turnsUsed: number | undefined;
+        if (session.action === 'buy') {
+            const turn = await checkAndDeductTurns(playerId, session.universeId, 1, client);
+            if (!turn.allowed) {
+                throw abort(commandRefusal('insufficientTurns'));
+            }
+            turnsUsed = turn.turnsUsed;
+
+            if (cargo.credits < agreedTotal) {
+                throw abort(commandRefusal('insufficientCredits'));
+            }
+            if (stock < session.quantity) {
+                clearHaggleSession(playerId);
+                throw abort(commandRefusal('portChangedMidHaggle'));
+            }
+            if (cargoUsed(cargo) + session.quantity > cargo.cargo_limit) {
+                throw abort(commandRefusal('insufficientHolds'));
+            }
+
+            await adjustPortCommodity(port.port_id, col, -session.quantity, client);
+            await incrementShipCommodity(playerId, col, session.quantity, client);
+            await deductCredits(playerId, agreedTotal, client);
+            cargo[col] += session.quantity;
+            cargo.credits -= agreedTotal;
+        } else {
+            if (cargo[col] < session.quantity) {
+                throw abort(commandRefusal('insufficientCargo'));
+            }
+            if (stock + session.quantity > max) {
+                clearHaggleSession(playerId);
+                throw abort(commandRefusal('portChangedMidHaggle'));
+            }
+
+            await adjustPortCommodity(port.port_id, col, session.quantity, client);
+            await incrementShipCommodity(playerId, col, -session.quantity, client);
+            await addCredits(playerId, agreedTotal, client);
+            cargo[col] -= session.quantity;
+            cargo.credits += agreedTotal;
+        }
+
+        const xpDelta = scalarDelta(experienceDeltas, 'portTrade');
+        if (xpDelta !== 0) {
+            await adjustReputationAndExperience(playerId, 0, xpDelta, client);
+        }
+
+        const used = cargoUsed(cargo);
+        return {
+            finalTotal: agreedTotal,
+            credits: cargo.credits,
+            cargo: formatCargo(cargo),
+            emptyHolds: Math.max(0, cargo.cargo_limit - used),
+            turnsUsed,
+            expDelta: xpDelta,
+        };
+    };
+    const closeSessionAndReply = (
+        result: Awaited<ReturnType<typeof executeAgreedTrade>>,
+    ): CommandResult<'HaggleAccept'> => {
+        clearHaggleSession(playerId);
+        if (result.turnsUsed) notifyTurnChange(playerId, result.turnsUsed, 'trading');
+        return { outcome: 'accepted' as const, ...result, repDelta: 0 };
+    };
+    return mutateAndReply(executeAgreedTrade, closeSessionAndReply);
 }

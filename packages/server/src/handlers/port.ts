@@ -48,7 +48,8 @@ import {
     deleteSeekerAttachment,
     getLimpetRemovalFee,
 } from '../db/queries/mines.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import type { PoolClient } from 'pg';
+import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
 const EMPTY_CARGO = { fuel: 0, organics: 0, equipment: 0, colonists: 0 };
 
@@ -254,121 +255,125 @@ export async function servePortTransaction(
     }
     const universeId = player.universeId;
 
-    return mutateAndReply(
-        async (client, abort) => {
-            const currentSector = await getCurrentSector(playerId, client);
-            if (currentSector === undefined) {
-                throw new Error('Player not found');
+    const executeTrade = async (
+        client: PoolClient,
+        abort: Abort<CommandResult<'PortTransaction'>>,
+    ) => {
+        const currentSector = await getCurrentSector(playerId, client);
+        if (currentSector === undefined) {
+            throw new Error('Player not found');
+        }
+
+        const port = await getPortTradeInfoForUpdate(currentSector, universeId, client);
+        if (!port) {
+            throw abort(commandRefusal('noPortHere'));
+        }
+
+        const portActions = PORT_CLASS_ACTIONS[port.class];
+        if (
+            !portActions ||
+            (action === 'buy' && portActions[col] !== 'S') ||
+            (action === 'sell' && portActions[col] !== 'B')
+        ) {
+            throw abort(commandRefusal('portDoesNotTrade'));
+        }
+
+        // Read xp inside the tx so an earlier trade's xp award affects this trade's pricing.
+        const xp = await getPlayerExperience(playerId, client);
+
+        // `stock` is physical inventory: a buying port's capacity is max−stock, a selling port's is stock.
+        const stock = port[col];
+        const max = port[MAX_COL[col]];
+        const mcic = port[MCIC_COL[col]];
+        const price = computeUnitPriceWithXp(col, stock, max, mcic, xp, portActions[col]);
+
+        const cargo = await getShipCargoWithCreditsForUpdate(playerId, client);
+        if (!cargo) {
+            throw new Error('Player not found');
+        }
+
+        if (action === 'buy') {
+            const turnResult = await checkAndDeductTurns(playerId, universeId, 1, client);
+            if (!turnResult.allowed) {
+                throw abort(commandRefusal('insufficientTurns'));
             }
 
-            const port = await getPortTradeInfoForUpdate(currentSector, universeId, client);
-            if (!port) {
-                throw abort(commandRefusal('noPortHere'));
+            const cost = qty * price;
+            if (cargo.credits < cost) {
+                throw abort(commandRefusal('insufficientCredits'));
+            }
+            if (stock < qty) {
+                throw abort(commandRefusal('insufficientPortStock'));
+            }
+            if (cargoUsed(cargo) + qty > cargo.cargo_limit) {
+                throw abort(commandRefusal('insufficientHolds'));
             }
 
-            const portActions = PORT_CLASS_ACTIONS[port.class];
-            if (
-                !portActions ||
-                (action === 'buy' && portActions[col] !== 'S') ||
-                (action === 'sell' && portActions[col] !== 'B')
-            ) {
-                throw abort(commandRefusal('portDoesNotTrade'));
-            }
-
-            // Read xp inside the tx so an earlier trade's xp award affects this trade's pricing.
-            const xp = await getPlayerExperience(playerId, client);
-
-            // `stock` is physical inventory: a buying port's capacity is max−stock, a selling port's is stock.
-            const stock = port[col];
-            const max = port[MAX_COL[col]];
-            const mcic = port[MCIC_COL[col]];
-            const price = computeUnitPriceWithXp(col, stock, max, mcic, xp, portActions[col]);
-
-            const cargo = await getShipCargoWithCreditsForUpdate(playerId, client);
-            if (!cargo) {
-                throw new Error('Player not found');
-            }
-
-            if (action === 'buy') {
-                const turnResult = await checkAndDeductTurns(playerId, universeId, 1, client);
-                if (!turnResult.allowed) {
-                    throw abort(commandRefusal('insufficientTurns'));
-                }
-
-                const cost = qty * price;
-                if (cargo.credits < cost) {
-                    throw abort(commandRefusal('insufficientCredits'));
-                }
-                if (stock < qty) {
-                    throw abort(commandRefusal('insufficientPortStock'));
-                }
-                if (cargoUsed(cargo) + qty > cargo.cargo_limit) {
-                    throw abort(commandRefusal('insufficientHolds'));
-                }
-
-                await adjustPortCommodity(port.port_id, col, -qty, client);
-                await incrementShipCommodity(playerId, col, qty, client);
-                await deductCredits(playerId, cost, client);
-
-                const xpDelta = scalarDelta(experienceDeltas, 'portTrade');
-                if (xpDelta !== 0) {
-                    await adjustReputationAndExperience(playerId, 0, xpDelta, client);
-                }
-
-                cargo[col] += qty;
-                cargo.credits -= cost;
-                const used = cargoUsed(cargo);
-                return {
-                    credits: cargo.credits,
-                    cargo: formatCargo(cargo),
-                    emptyHolds: Math.max(0, cargo.cargo_limit - used),
-                    turnsUsed: turnResult.turnsUsed,
-                };
-            }
-
-            if (cargo[col] < qty) {
-                throw abort(commandRefusal('insufficientCargo'));
-            }
-            if (stock + qty > max) {
-                throw abort(commandRefusal('portCannotBuyThatMany'));
-            }
-
-            const revenue = qty * price;
-            await adjustPortCommodity(port.port_id, col, qty, client);
-            await incrementShipCommodity(playerId, col, -qty, client);
-            await addCredits(playerId, revenue, client);
+            await adjustPortCommodity(port.port_id, col, -qty, client);
+            await incrementShipCommodity(playerId, col, qty, client);
+            await deductCredits(playerId, cost, client);
 
             const xpDelta = scalarDelta(experienceDeltas, 'portTrade');
             if (xpDelta !== 0) {
                 await adjustReputationAndExperience(playerId, 0, xpDelta, client);
             }
 
-            cargo[col] -= qty;
-            cargo.credits += revenue;
+            cargo[col] += qty;
+            cargo.credits -= cost;
             const used = cargoUsed(cargo);
             return {
                 credits: cargo.credits,
                 cargo: formatCargo(cargo),
                 emptyHolds: Math.max(0, cargo.cargo_limit - used),
+                turnsUsed: turnResult.turnsUsed,
             };
-        },
-        (result) => {
-            const xpDelta = scalarDelta(experienceDeltas, 'portTrade');
-            if ('turnsUsed' in result && result.turnsUsed) {
-                notifyTurnChange(playerId, result.turnsUsed, 'trading');
-            }
+        }
 
-            return {
-                outcome: 'ok',
-                credits: result.credits,
-                cargo: result.cargo,
-                emptyHolds: result.emptyHolds,
-                ...('turnsUsed' in result ? { turnsUsed: result.turnsUsed } : {}),
-                expDelta: xpDelta,
-                repDelta: 0,
-            };
-        },
-    );
+        if (cargo[col] < qty) {
+            throw abort(commandRefusal('insufficientCargo'));
+        }
+        if (stock + qty > max) {
+            throw abort(commandRefusal('portCannotBuyThatMany'));
+        }
+
+        const revenue = qty * price;
+        await adjustPortCommodity(port.port_id, col, qty, client);
+        await incrementShipCommodity(playerId, col, -qty, client);
+        await addCredits(playerId, revenue, client);
+
+        const xpDelta = scalarDelta(experienceDeltas, 'portTrade');
+        if (xpDelta !== 0) {
+            await adjustReputationAndExperience(playerId, 0, xpDelta, client);
+        }
+
+        cargo[col] -= qty;
+        cargo.credits += revenue;
+        const used = cargoUsed(cargo);
+        return {
+            credits: cargo.credits,
+            cargo: formatCargo(cargo),
+            emptyHolds: Math.max(0, cargo.cargo_limit - used),
+        };
+    };
+    const notifyTurnsAndReply = (
+        result: Awaited<ReturnType<typeof executeTrade>>,
+    ): CommandResult<'PortTransaction'> => {
+        const xpDelta = scalarDelta(experienceDeltas, 'portTrade');
+        if ('turnsUsed' in result && result.turnsUsed) {
+            notifyTurnChange(playerId, result.turnsUsed, 'trading');
+        }
+
+        return {
+            outcome: 'ok',
+            credits: result.credits,
+            cargo: result.cargo,
+            emptyHolds: result.emptyHolds,
+            ...('turnsUsed' in result ? { turnsUsed: result.turnsUsed } : {}),
+            expDelta: xpDelta,
+            repDelta: 0,
+        };
+    };
+    return mutateAndReply(executeTrade, notifyTurnsAndReply);
 }
 
 export async function serveDockStarbase(playerId: number): Promise<CommandResult<'DockStarbase'>> {
