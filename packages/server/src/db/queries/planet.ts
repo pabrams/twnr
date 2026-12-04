@@ -749,7 +749,6 @@ export type PlanetBaseRow = {
     construction_completes_at: Date | null;
 };
 
-/** Does not complete due construction; use services/planet-base-construction getCurrentPlanetBase for that. */
 export async function getPlanetBase(
     planetId: number,
     db: Queryable = pool,

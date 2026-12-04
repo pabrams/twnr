@@ -39,7 +39,7 @@ import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { arriveInSector } from '../services/arrival.js';
 import { getDeployedDronesByOwnerBySector } from '../db/queries/drones.js';
-import { getCurrentPlanetBase } from '../services/planet-base-construction.js';
+import { settleAndGetPlanetBase } from '../services/planet-base-construction.js';
 import type { PoolClient } from 'pg';
 import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
@@ -72,7 +72,7 @@ export async function serveBaseInfo(playerId: number): Promise<CommandResult<'Ba
         return commandRefusal('notOnPlanet');
     }
 
-    const base = await getCurrentPlanetBase(onPlanetId);
+    const base = await settleAndGetPlanetBase(onPlanetId);
 
     if (base && base.level >= 1) {
         return {
@@ -135,7 +135,7 @@ export async function serveBuildBase(playerId: number): Promise<CommandResult<'B
         client: PoolClient,
         abort: Abort<CommandResult<'BuildBase'>>,
     ) => {
-        const existing = await getCurrentPlanetBase(onPlanetId, client);
+        const existing = await settleAndGetPlanetBase(onPlanetId, client);
         if (existing) {
             throw abort(
                 commandRefusal(existing.level >= 1 ? 'baseExists' : 'baseUnderConstruction'),
@@ -175,7 +175,7 @@ export async function serveBuildBase(playerId: number): Promise<CommandResult<'B
         return { targetLevel: 1, daysRequired: level1.days };
     };
     return mutateAndReply(consumeMaterialsAndStart, async (result) => {
-        const base = await getCurrentPlanetBase(onPlanetId);
+        const base = await settleAndGetPlanetBase(onPlanetId);
         return {
             outcome: 'started',
             targetLevel: result.targetLevel,
@@ -196,7 +196,7 @@ export async function serveTreasuryInfo(playerId: number): Promise<CommandResult
     if (!onPlanetId) {
         return commandRefusal('notOnPlanet');
     }
-    const base = await getCurrentPlanetBase(onPlanetId);
+    const base = await settleAndGetPlanetBase(onPlanetId);
     if (!base || base.level < 1) {
         return commandRefusal('noBase');
     }
@@ -282,7 +282,7 @@ export async function serveBwarpInfo(playerId: number): Promise<CommandResult<'B
     if (!onPlanetId) {
         return commandRefusal('notOnPlanet');
     }
-    const base = await getCurrentPlanetBase(onPlanetId);
+    const base = await settleAndGetPlanetBase(onPlanetId);
     if (!base || base.level < 1) {
         return commandRefusal('noBase');
     }
@@ -395,7 +395,7 @@ export async function serveBwarpBeam(
     }
 
     if (!commit) {
-        const base = await getCurrentPlanetBase(onPlanetId);
+        const base = await settleAndGetPlanetBase(onPlanetId);
         const range = base?.transporter_range ?? 0;
         if (!base || base.level < 1 || range < 1) {
             return commandRefusal('noTransporter');

@@ -255,7 +255,7 @@ describe('Game events — planets', () => {
   });
 
   it('records base_upgraded from both the hourly job and the lazy on-read completion', async () => {
-    const { completeDueBaseConstructions, getCurrentPlanetBase } = await import('../dist/services/planet-base-construction.js');
+    const { completeDueBaseConstructions, settleAndGetPlanetBase } = await import('../dist/services/planet-base-construction.js');
     const sector = 6;
     const owner = await createPlayer(`ge_base_${Date.now()}`, sector);
     const hourlyPlanetId = await insertPlanet(sector, `Bastion_${Date.now()}`, owner.id);
@@ -270,7 +270,7 @@ describe('Game events — planets', () => {
 
     // The scheduled job may already have completed both; each path must record exactly one event per planet.
     await completeDueBaseConstructions();
-    const viaLazy = await getCurrentPlanetBase(lazyPlanetId);
+    const viaLazy = await settleAndGetPlanetBase(lazyPlanetId);
     assert.equal(viaLazy.level, 1);
 
     for (const planetId of [hourlyPlanetId, lazyPlanetId]) {
@@ -279,7 +279,7 @@ describe('Game events — planets', () => {
       assert.equal(events[0].payload.level, 1);
       assert.equal(events[0].payload.sectorNumber, sector);
     }
-    assert.equal((await getCurrentPlanetBase(hourlyPlanetId)).level, 1);
+    assert.equal((await settleAndGetPlanetBase(hourlyPlanetId)).level, 1);
     assert.equal((await eventsOfKind('base_upgraded', (p) => p.planet.planetId === hourlyPlanetId)).length, 1);
   });
 });

@@ -25,7 +25,7 @@ async function recordBaseUpgraded(
     );
 }
 
-export async function getCurrentPlanetBase(
+export async function settleAndGetPlanetBase(
     planetId: number,
     db: Queryable = pool,
 ): Promise<PlanetBaseRow | null> {
