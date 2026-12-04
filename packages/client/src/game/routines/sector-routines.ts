@@ -1,4 +1,5 @@
 import { Menu, type AcceptedReply, Commands, command } from '@twnr/shared';
+import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import { COMPUTER, EVENT, NOTIFY, PANEL, PLANET, PORT, SECTOR } from '../messages/index.js';
 import {
@@ -36,12 +37,86 @@ registerRoutine('displaySector', (ctx) => {
     ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
 });
 
-registerRoutine('move', (ctx, line) => {
+registerRoutine('move', async (ctx, line) => {
     const sector = parseInt(line, 10);
     if (!Number.isFinite(sector)) return;
     echoCommand(ctx, 'move', { sector });
-    ctx.io.sendMsg(command(Commands.Move, { sector }));
+    const reply = await request(ctx, Commands.Move, { sector });
+    if (!reply || reply.outcome !== 'nonAdjacent') return;
+    await runNonAdjacentFlow(ctx, reply.sector);
 });
+
+async function runNonAdjacentFlow(ctx: GameContext, sector: number): Promise<void> {
+    const path = await request(ctx, Commands.ShortestPath, {
+        from: ctx.world.currentSector,
+        to: sector,
+    });
+    if (!path) return;
+    if (path.hops === 0) {
+        ctx.io.term.writeln(render(EVENT.alreadyInSector));
+        return;
+    }
+    const pathFound = path.path.length > 1;
+    if (pathFound) renderPathSummary(ctx, path);
+    if (ctx.player.jumpPrompt) {
+        const jump = await askConfirm(ctx, render(SECTOR.hyperspaceJumpConfirm), {
+            defaultValue: false,
+        });
+        if (jump) {
+            ctx.io.sendMsg(command(Commands.HyperspaceJump, { targetSector: sector }));
+            return;
+        }
+    }
+    if (!pathFound) {
+        ctx.io.term.writeln(render(EVENT.noPathFound));
+        return;
+    }
+    await promptAutopilotEngage(ctx, path);
+}
+
+function renderPathSummary(ctx: GameContext, msg: AcceptedReply<'ShortestPath'>): void {
+    const { term } = ctx.io;
+    const from = msg.path[0]?.sector ?? 0;
+    const to = msg.path[msg.path.length - 1]?.sector ?? 0;
+    term.writeln('');
+    term.writeln(
+        render(SECTOR.autopilotNotAdjacent, { hops: msg.hops, turns: msg.turns, from, to }),
+    );
+    const sep = render(SECTOR.autopilotPathSeparator);
+    const list = msg.path
+        .map((p) =>
+            render(p.visited ? SECTOR.warpVisited : SECTOR.warpUnvisited, { sector: p.sector }),
+        )
+        .join(sep);
+    term.writeln(`  ${list}`);
+}
+
+async function promptAutopilotEngage(
+    ctx: GameContext,
+    msg: AcceptedReply<'ShortestPath'>,
+): Promise<void> {
+    ctx.minimap.handle?.openMenu({
+        title: 'Engage autopilot?',
+        buttons: [
+            { label: 'Yes', key: 'y' },
+            { label: 'No', key: 'n' },
+        ],
+    });
+    let ok: boolean | null;
+    try {
+        ok = await askConfirm(ctx, render(SECTOR.autopilotConfirm), { defaultValue: false });
+    } finally {
+        ctx.minimap.handle?.closeMenu();
+    }
+    if (!ok) return;
+
+    ctx.autopilot.path = msg.path.map((p) => p.sector);
+    ctx.autopilot.step = 2;
+    const nextSector = ctx.autopilot.path[1];
+    ctx.io.term.writeln(render(EVENT.autopilotEngaged));
+    ctx.io.term.writeln(render(EVENT.autopilotWarping, { sector: nextSector }));
+    ctx.io.sendMsg(command(Commands.Move, { sector: nextSector }));
+}
 
 registerRoutine('movePrevious', (ctx) => {
     echoCommand(ctx, 'moveToPrevious');

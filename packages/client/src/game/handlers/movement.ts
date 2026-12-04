@@ -2,11 +2,10 @@ import { Menu, Commands, command } from '@twnr/shared';
 import type { TowedAlong, EncounterArrivalData } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { NOTIFY, EVENT, SECTOR, COMPUTER } from '../messages/index.js';
+import { NOTIFY, EVENT, COMPUTER } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
 import { showDroneEncounter, type DisplayCombatCtx } from '../display-combat.js';
-import { askConfirm } from '../routines/prompts.js';
 import type { ReplyHandler, RefusalHandler } from './index.js';
 import { refreshMinimap, type RefreshMinimapCtx } from './utils.js';
 
@@ -79,15 +78,7 @@ export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
             showEncounterArrival(ctx, msg);
             break;
         }
-        case 'nonAdjacent':
-            if (ctx.player.jumpPrompt) {
-                void promptHyperspaceChoice(ctx, msg.sector);
-                break;
-            }
-            ctx.io.sendMsg(
-                command(Commands.ShortestPath, { from: ctx.world.currentSector, to: msg.sector }),
-            );
-            break;
+        // 'nonAdjacent' is consumed by the move routine, which owns the path/jump prompts.
         case 'noShip':
             if (ctx.autopilot.path.length > 0) {
                 ctx.autopilot.path = [];
@@ -118,18 +109,6 @@ export const moveRefused: RefusalHandler<'Move', MovementContext> = (ctx) => {
     }
 };
 
-export const shortestPath: ReplyHandler<'ShortestPath', MovementContext> = (ctx, msg) => {
-    if (msg.hops === 0) {
-        ctx.io.term.writeln(render(EVENT.alreadyInSector));
-        return;
-    }
-    if (msg.path.length <= 1) {
-        ctx.io.term.writeln(render(EVENT.noPathFound));
-        return;
-    }
-    return promptAutopilot(ctx, msg);
-};
-
 function openEncounterMenu(ctx: EncounterArrivalCtx): void {
     const menu = ctx.catalogs.menus.get(Menu.DroneEncounter);
     if (!menu) return;
@@ -142,59 +121,6 @@ function openEncounterMenu(ctx: EncounterArrivalCtx): void {
         title: 'Drone encounter',
         buttons,
     });
-}
-
-async function promptHyperspaceChoice(ctx: MovementContext, sector: number): Promise<void> {
-    const jump = await askConfirm(ctx, render(SECTOR.hyperspaceJumpConfirm), {
-        defaultValue: false,
-    });
-    if (jump) {
-        ctx.io.sendMsg(command(Commands.HyperspaceJump, { targetSector: sector }));
-        return;
-    }
-    ctx.io.sendMsg(command(Commands.ShortestPath, { from: ctx.world.currentSector, to: sector }));
-}
-
-async function promptAutopilot(
-    ctx: MovementContext,
-    msg: { path: { sector: number; visited: boolean }[]; hops: number; turns: number },
-): Promise<void> {
-    const { term } = ctx.io;
-    const from = msg.path[0]?.sector ?? 0;
-    const to = msg.path[msg.path.length - 1]?.sector ?? 0;
-    term.writeln('');
-    term.writeln(
-        render(SECTOR.autopilotNotAdjacent, { hops: msg.hops, turns: msg.turns, from, to }),
-    );
-    const sep = render(SECTOR.autopilotPathSeparator);
-    const list = msg.path
-        .map((p) =>
-            render(p.visited ? SECTOR.warpVisited : SECTOR.warpUnvisited, { sector: p.sector }),
-        )
-        .join(sep);
-    term.writeln(`  ${list}`);
-
-    ctx.minimap.handle?.openMenu({
-        title: 'Engage autopilot?',
-        buttons: [
-            { label: 'Yes', key: 'y' },
-            { label: 'No', key: 'n' },
-        ],
-    });
-    let ok: boolean | null;
-    try {
-        ok = await askConfirm(ctx, render(SECTOR.autopilotConfirm), { defaultValue: false });
-    } finally {
-        ctx.minimap.handle?.closeMenu();
-    }
-    if (!ok) return;
-
-    ctx.autopilot.path = msg.path.map((p) => p.sector);
-    ctx.autopilot.step = 2;
-    const nextSector = ctx.autopilot.path[1];
-    term.writeln(render(EVENT.autopilotEngaged));
-    term.writeln(render(EVENT.autopilotWarping, { sector: nextSector }));
-    ctx.io.sendMsg(command(Commands.Move, { sector: nextSector }));
 }
 
 export const hyperspaceJump: ReplyHandler<'HyperspaceJump', MovementContext> = (ctx, msg) => {

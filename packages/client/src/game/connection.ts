@@ -70,7 +70,8 @@ export function setupConnection(
         }
 
         ctx.input.inFlight = false;
-        const handlerResult = isRefusal(msg) ? renderRefusal(ctx, msg) : dispatch(ctx, msg);
+        if (isRefusal(msg)) renderRefusal(ctx, msg);
+        else dispatch(ctx, msg);
 
         let resolvedResponse = false;
         if (ctx.input.pendingResponse?.types.has(msg.type)) {
@@ -80,22 +81,14 @@ export function setupConnection(
             r.resolve(msg);
         }
 
-        const repaint = () => {
-            if (
-                !ctx.input.inFlight &&
-                !ctx.input.pendingResolver &&
-                !ctx.input.pendingResponse &&
-                !PROMPT_SUPPRESSING.has(msg.type)
-            ) {
-                getMenuHandler(ctx.world.mode)?.renderPrompt?.(ctx);
-            }
-        };
-        if (!resolvedResponse) {
-            if (handlerResult && typeof (handlerResult as Promise<unknown>).then === 'function') {
-                void (handlerResult as Promise<unknown>).then(repaint);
-            } else {
-                repaint();
-            }
+        if (
+            !resolvedResponse &&
+            !ctx.input.inFlight &&
+            !ctx.input.pendingResolver &&
+            !ctx.input.pendingResponse &&
+            !PROMPT_SUPPRESSING.has(msg.type)
+        ) {
+            getMenuHandler(ctx.world.mode)?.renderPrompt?.(ctx);
         }
         drainInputQueue(ctx);
     });

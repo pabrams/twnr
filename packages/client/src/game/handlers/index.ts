@@ -48,7 +48,7 @@ type HandlerMap = {
     [T in ServerEnvelope['type']]?: (
         ctx: GameContext,
         msg: Accepted<Extract<ServerEnvelope, { type: T }>>,
-    ) => void | Promise<void>;
+    ) => void;
 };
 
 const handlers: HandlerMap = {
@@ -63,7 +63,6 @@ const handlers: HandlerMap = {
 
     [Commands.SectorDisplay.reply.name]: sector.sectorDisplay,
     [Commands.Move.reply.name]: movement.move,
-    [Commands.ShortestPath.reply.name]: movement.shortestPath,
     [Commands.HyperspaceJump.reply.name]: movement.hyperspaceJump,
     [Commands.SetJumpPreference.reply.name]: movement.setJumpPreference,
     [Commands.MoveToPrevious.reply.name]: movement.previousSector,
@@ -151,8 +150,8 @@ export function dispatchRefusal(ctx: GameContext, msg: ServerEnvelope & Refusal)
     handler?.(ctx, msg);
 }
 
-export function dispatch(ctx: GameContext, msg: ServerEnvelope): void | Promise<void> {
+export function dispatch(ctx: GameContext, msg: ServerEnvelope): void {
     const handler = handlers[msg.type] as
-        ((ctx: GameContext, msg: ServerEnvelope) => void | Promise<void>) | undefined;
-    return handler?.(ctx, msg);
+        ((ctx: GameContext, msg: ServerEnvelope) => void) | undefined;
+    handler?.(ctx, msg);
 }
