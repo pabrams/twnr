@@ -111,12 +111,14 @@ export function setupInput(term: Terminal, ctx: GameContext) {
     });
 
     ctx.io.submitLineFromMap = (line: string) => {
+        if (ctx.input.pendingResolver?.mode === 'char') return;
         const trimmed = line.trim();
         if (trimmed.length > 0) term.writeln(trimmed);
         else term.writeln('');
         onInput(ctx, trimmed);
     };
     ctx.io.submitKeyFromMap = (key: string) => {
+        if (ctx.input.pendingResolver?.mode === 'char') return;
         const ev: KeystrokeEvent = { key, isEnter: false, isBackspace: false };
         if (ctx.input.inFlight) {
             ctx.input.userInputBuffer.push(ev);
