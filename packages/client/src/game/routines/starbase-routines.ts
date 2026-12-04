@@ -11,3 +11,8 @@ registerRoutine('hardwareStore', (ctx) => {
     echoCommand(ctx, 'hardwareStoreInfo');
     ctx.io.sendMsg(command(Commands.HardwareStoreInfo, {}));
 });
+
+registerRoutine('removeLimpet', (ctx) => {
+    echoCommand(ctx, 'removeLimpet');
+    ctx.io.sendMsg(command(Commands.RemoveLimpet, {}));
+});

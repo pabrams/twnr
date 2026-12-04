@@ -51,6 +51,7 @@ export const COMMAND = makeDomain('COMMAND', {
     leaveStarbase: '[bg:b]<Leave Starbase>[/bg:b]',
     buyHardware: '[bg:b]<Buy Hardware>[/bg:b]',
     hardwareStoreInfo: '[bg:b]<Hardware Store>[/bg:b]',
+    removeLimpet: '[bg:b]<Remove Limpet>[/bg:b]',
     shipyards: '[bg:b]<Shipyards>[/bg:b]',
     shipyardsBuy: '[bg:b]<Buy Ship>[/bg:b]',
     shipyardsExamine: '[bg:b]<Examine Ships>[/bg:b]',

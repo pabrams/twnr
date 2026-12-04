@@ -36,8 +36,7 @@ export const STARBASE = makeDomain('STARBASE', {
 
     limpetDetected:
         '\r\n[by]Attendant:[/by] [c]"Our scanners have detected a limpet mine attached to your hull. We can remove it for [by]{fee}[/by] credits."[/c]',
-    limpetRemovePrompt:
-        '[mg]Remove the limpet?[/mg] [mg]([/mg][by]Y[/by]/[by]N[/by][mg]) [N][/mg] ',
+    limpetRemoveHint: '[g]Press[/g] [by]R[/by] [g]to have it removed.[/g]',
     limpetRemoved:
         '\r\n[g]The attendant removes the limpet from your hull. [by]{fee}[/by] credits deducted; [by]{credits}[/by] remain.[/g]',
 });

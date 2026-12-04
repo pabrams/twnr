@@ -613,6 +613,13 @@ export const MENU_REGISTRY: MenuEntry[] = [
                 sortOrder: 30,
             },
             {
+                command: 'removeLimpet',
+                keyPattern: 'r',
+                label: 'Remove limpet',
+                targetMenu: null,
+                sortOrder: 32,
+            },
+            {
                 command: 'helpMenu',
                 keyPattern: '?',
                 label: 'Help',
