@@ -177,7 +177,6 @@ export const Commands = {
     ClanDropMember: clan.ClanDropMember,
     ClanmateLocations: clan.ClanmateLocations,
     ReadMail: messaging.ReadMail,
-    CheckMailSinceLastLogout: messaging.CheckMailSinceLastLogout,
     DeleteAllMail: messaging.DeleteAllMail,
     HailResolve: messaging.HailResolve,
     HailSend: messaging.HailSend,

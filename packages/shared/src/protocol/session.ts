@@ -23,6 +23,7 @@ export const Welcome = defineEvent('welcome', {
     isGuest: Bool,
     isAdmin: Bool,
     clanId: IntOrNull,
+    newMailCount: Int,
 });
 
 export const RateLimited = defineEvent('rateLimited', {});

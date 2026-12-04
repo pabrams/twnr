@@ -46,13 +46,6 @@ export const ReadMail = defineCommand('readMail', {
     }),
 });
 
-export const CheckMailSinceLastLogout = defineCommand('checkMailSinceLastLogout', {
-    request: {},
-    reply: outcomes({
-        ok: { memos: z.array(MemoSchema) },
-    }),
-});
-
 export const DeleteAllMail = defineCommand('deleteAllMail', {
     request: {},
     reply: null,

@@ -56,22 +56,19 @@ export async function getAllMailForPlayer(
     return res.rows;
 }
 
-export async function getMailSince(
+export async function getNewMailCount(
     recipientPlayerId: number,
-    since: Date | null,
     db: Queryable = pool,
-): Promise<MessageRow[]> {
-    const res = await db.query<MessageRow>(
-        `SELECT m.id, m.sender_player_id, m.clan_id, m.kind, m.body, m.created_at,
-                COALESCE(m.sender_label, p.name) AS sender_name
+): Promise<number> {
+    const res = await db.query<{ count: number }>(
+        `SELECT COUNT(*)::int AS count
          FROM messages m
-         LEFT JOIN players p ON p.id = m.sender_player_id
+         JOIN players p ON p.id = m.recipient_player_id
          WHERE m.recipient_player_id = $1
-           AND ($2::timestamptz IS NULL OR m.created_at > $2)
-         ORDER BY m.id ASC`,
-        [recipientPlayerId, since],
+           AND (p.last_logout_at IS NULL OR m.created_at > p.last_logout_at)`,
+        [recipientPlayerId],
     );
-    return res.rows;
+    return res.rows[0]?.count ?? 0;
 }
 
 export async function deleteAllMailForPlayer(
@@ -81,13 +78,3 @@ export async function deleteAllMailForPlayer(
     await db.query('DELETE FROM messages WHERE recipient_player_id = $1', [recipientPlayerId]);
 }
 
-export async function getPlayerLastLogoutAt(
-    playerId: number,
-    db: Queryable = pool,
-): Promise<Date | null> {
-    const res = await db.query<{ last_logout_at: Date | null }>(
-        'SELECT last_logout_at FROM players WHERE id = $1',
-        [playerId],
-    );
-    return res.rows[0]?.last_logout_at ?? null;
-}

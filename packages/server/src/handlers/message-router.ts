@@ -1,7 +1,7 @@
 import { Commands, commandNameByType, type ClientEnvelope, type CommandName } from '@twnr/shared';
 import { sendEnvelope } from '../state/messaging.js';
 import { serveTowSpacecraft, serveTowAttach } from './tow.js';
-import { serveReadMail, serveDeleteAllMail, serveCheckMailSinceLastLogout } from './mail.js';
+import { serveReadMail, serveDeleteAllMail } from './mail.js';
 import { serveHailResolve, serveHailSend } from './hail.js';
 import { serveGalacticNewsRange, serveReadGalacticNews } from './galactic-news.js';
 import { serveVisitedSectors } from './visited.js';
@@ -195,7 +195,6 @@ const handlers: HandlerMap = {
     TowSpacecraft: serveTowSpacecraft,
     TowAttach: serveTowAttach,
     ReadMail: serveReadMail,
-    CheckMailSinceLastLogout: serveCheckMailSinceLastLogout,
     DeleteAllMail: serveDeleteAllMail,
     HailResolve: serveHailResolve,
     HailSend: serveHailSend,
@@ -238,7 +237,6 @@ const ENCOUNTER_ALLOWED: ReadonlySet<CommandName> = new Set<CommandName>([
     'ShipCatalog',
     'PlanetCatalog',
     'HardwareCatalog',
-    'CheckMailSinceLastLogout',
     'ReadMail',
     'DeleteAllMail',
     'GalacticNewsRange',

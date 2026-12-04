@@ -1,14 +1,13 @@
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT, NOTIFY, PANEL } from '../messages/index.js';
+import { EVENT, NEWS, NOTIFY, PANEL } from '../messages/index.js';
 import { type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
 import { type DisplayComputerCtx } from '../display-computer.js';
 import type { ReplyHandler, EventHandler } from './index.js';
-import { Commands, command } from '@twnr/shared';
+import { Commands, Menu, command } from '@twnr/shared';
 import { fmt, formatDuration, refreshMinimap, type RefreshMinimapCtx } from './utils.js';
-import { runConnectFlow } from './connect-flow.js';
 
 type LifecycleContext = Pick<
     GameContext,
@@ -20,7 +19,7 @@ type LifecycleContext = Pick<
     DisplayComputerCtx &
     RefreshMinimapCtx;
 
-export const welcome: EventHandler<'Welcome', LifecycleContext> = async (ctx, msg) => {
+export const welcome: EventHandler<'Welcome', LifecycleContext> = (ctx, msg) => {
     ctx.player.name = msg.name;
     ctx.player.id = msg.playerId;
     ctx.world.totalSectors = msg.totalSectors;
@@ -39,7 +38,23 @@ export const welcome: EventHandler<'Welcome', LifecycleContext> = async (ctx, ms
     }
 
     refreshMinimap(ctx);
-    await runConnectFlow(ctx);
+
+    ctx.io.term.writeln(render(NEWS.connectHint));
+    if (msg.newMailCount === 0) {
+        ctx.io.term.writeln(render(EVENT.mailConnectNone));
+    } else {
+        ctx.io.term.writeln(
+            render(EVENT.mailConnectHint, {
+                count: msg.newMailCount,
+                s: msg.newMailCount === 1 ? '' : 's',
+            }),
+        );
+    }
+    if (ctx.world.mode === Menu.DroneEncounter) {
+        ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
+        return;
+    }
+    ctx.io.submitLineFromMap('');
 };
 
 export const playerMoved: EventHandler<'PlayerMoved', LifecycleContext> = (ctx, msg) => {

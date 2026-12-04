@@ -31,6 +31,7 @@ import { startHourlyScheduler } from './services/hourly-jobs.js';
 import { sendStatsSnapshot } from './services/stats-snapshot.js';
 import { leaveEncounter } from './services/encounter.js';
 import { hasEnemyDronesInSector } from './db/queries/drones.js';
+import { getNewMailCount } from './db/queries/message.js';
 
 const app: ReturnType<typeof express> = express();
 app.set('trust proxy', 1);
@@ -224,12 +225,14 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
             inEncounter: false,
             isAdmin,
         };
-        const [totalSectors, starbaseSector, guestFlag, onPlanetId] = await Promise.all([
-            countSectorsInUniverse(universeId),
-            getStarbaseSectorNumber(universeId),
-            isGuestUser(userId),
-            getOnPlanetId(playerId),
-        ]);
+        const [totalSectors, starbaseSector, guestFlag, onPlanetId, newMailCount] =
+            await Promise.all([
+                countSectorsInUniverse(universeId),
+                getStarbaseSectorNumber(universeId),
+                isGuestUser(userId),
+                getOnPlanetId(playerId),
+                getNewMailCount(playerId),
+            ]);
 
         if (playerRow.in_drone_encounter) {
             if (await hasEnemyDronesInSector(sector, universeId, playerId)) {
@@ -258,6 +261,7 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
             isGuest: guestFlag,
             isAdmin,
             clanId: playerRow.clan_id ?? null,
+            newMailCount,
             token: auth.signPlayerToken({
                 userId,
                 name: playerRow.name,
