@@ -5,7 +5,7 @@ import { Socket } from 'net';
 import helmet from 'helmet';
 import { createServer, Server, IncomingMessage } from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { connectDB } from './db/index.js';
+import { connectDB, pool } from './db/index.js';
 import { createRoutes } from './routes/index.js';
 import * as auth from './auth/index.js';
 import { ClientEnvelopeSchema, devServerPort, Events } from '@twnr/shared';
@@ -27,7 +27,7 @@ import {
 import { countSectorsInUniverse, getStarbaseSectorNumber } from './db/queries/sector.js';
 import { tryRespawnPlayer } from './services/respawn.js';
 import { grantStartingShip } from './services/starting-ship.js';
-import { startHourlyScheduler } from './services/hourly-jobs.js';
+import { startHourlyScheduler, stopHourlyScheduler } from './services/hourly-jobs.js';
 import { sendStatsSnapshot } from './services/stats-snapshot.js';
 import { leaveEncounter } from './services/encounter.js';
 import { hasEnemyDronesInSector } from './db/queries/drones.js';
@@ -377,13 +377,15 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
 export async function startServer() {
     try {
         await connectDB();
-        startHourlyScheduler();
 
         const port = process.env.PORT
             ? parseInt(process.env.PORT, 10)
             : devServerPort(worktreeRoot());
 
-        const onListenError = (err: NodeJS.ErrnoException): never => {
+        let shuttingDown = false;
+        const onListenError = (err: NodeJS.ErrnoException): void => {
+            if (shuttingDown) return;
+            shuttingDown = true;
             if (err.code === 'EADDRINUSE') {
                 console.error(
                     `Port ${port} is already in use — another twnr server is probably ` +
@@ -393,13 +395,18 @@ export async function startServer() {
             } else {
                 console.error('Server error:', err);
             }
-            process.exit(1);
+            process.exitCode = 1;
+            stopHourlyScheduler();
+            server.close();
+            wss.close();
+            void pool.end();
         };
         server.on('error', onListenError);
         wss.on('error', onListenError);
 
         server.listen(port, () => {
             console.log(`Server listening on port ${port}`);
+            startHourlyScheduler();
         });
     } catch (error) {
         console.error('Error during server startup:', error);
