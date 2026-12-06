@@ -37,22 +37,6 @@ import { sendStatsSnapshot } from '../services/stats-snapshot.js';
 import type { PoolClient } from 'pg';
 import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
 
-function defenderAttackMemo(
-    attackerName: string,
-    sector: number,
-    destroyed: boolean,
-    shieldsLost: number,
-    dronesLost: number,
-): string {
-    if (destroyed) return `${attackerName} destroyed your ship in sector ${sector}.`;
-    const prefix = `${attackerName} attacked your ship in sector ${sector}.`;
-    if (shieldsLost > 0 && dronesLost > 0) {
-        return `${prefix} You lost ${shieldsLost} shield(s) and ${dronesLost} drone(s).`;
-    }
-    if (shieldsLost > 0) return `${prefix} You lost ${shieldsLost} shield(s).`;
-    return `${prefix} You lost ${dronesLost} drone(s).`;
-}
-
 async function findAttackerRefusal(playerId: number): Promise<Refusal | null> {
     const player = requireOnlinePlayer(playerId);
     if (player.docked || player.at_starbase) return commandRefusal('docked');
@@ -199,23 +183,6 @@ export async function serveAttackShip(
             await setShipDronesAndShields(targetPlayerId, targetDrones, targetShields, client);
         }
 
-        if (destroyed || shieldsLost > 0 || defenderDronesLost > 0) {
-            await insertMemo(
-                targetPlayerId,
-                attackerId,
-                null,
-                destroyed ? 'ship_destroyed' : 'ship_attacked',
-                defenderAttackMemo(
-                    attacker.name,
-                    attacker.sector,
-                    destroyed,
-                    shieldsLost,
-                    defenderDronesLost,
-                ),
-                client,
-            );
-        }
-
         // Rewards use the defender's pre-penalty rep/exp snapshot.
         const attackerSnap = await getPlayerRepExpForUpdate(attackerId, client);
         const defenderSnap = await getPlayerRepExpForUpdate(targetPlayerId, client);
@@ -263,6 +230,28 @@ export async function serveAttackShip(
             );
         }
 
+        if (destroyed || shieldsLost > 0 || defenderDronesLost > 0) {
+            await insertMemo(
+                targetPlayerId,
+                attackerId,
+                null,
+                destroyed ? 'ship_destroyed' : 'ship_attacked',
+                null,
+                {
+                    type: Events.ShipAttacked.name,
+                    sector: attacker.sector,
+                    attackerName: attacker.name,
+                    destroyed,
+                    attackerDronesLost,
+                    defenderDronesLost,
+                    defenderShieldsLost: shieldsLost,
+                    expDelta: defenderExpDelta,
+                    repDelta: defenderRepDelta,
+                },
+                client,
+            );
+        }
+
         return {
             destroyed,
             targetShipName: targetShip.ship_display_name ?? targetShip.ship_type_slug,
@@ -286,6 +275,7 @@ export async function serveAttackShip(
         if (defenderChanged) {
             sendEnvelope(targetPlayerId, {
                 type: Events.ShipAttacked.name,
+                sector: attacker.sector,
                 attackerName: attacker.name,
                 destroyed,
                 attackerDronesLost,

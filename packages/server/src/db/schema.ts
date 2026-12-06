@@ -682,7 +682,10 @@ export const connectDB = async (): Promise<void> => {
         sender_label TEXT,
         clan_id INTEGER REFERENCES clans(id) ON DELETE SET NULL,
         kind VARCHAR(30) NOT NULL,
-        body TEXT NOT NULL,
+        -- Structured mail stores the typed event envelope in payload; body is
+        -- only for player-authored prose (hails, clan memos).
+        body TEXT,
+        payload JSONB,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         read_at TIMESTAMPTZ
       );

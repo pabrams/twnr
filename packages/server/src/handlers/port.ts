@@ -153,13 +153,10 @@ export async function serveDock(playerId: number): Promise<CommandResult<'Dock'>
                     towedName: player.name,
                 });
             }
-            await insertMemo(
-                towerId,
-                playerId,
-                null,
-                'tow',
-                `I broke free of your tow line in sector ${player.sector}.`,
-            );
+            await insertMemo(towerId, playerId, null, 'tow', null, {
+                type: Events.TowReleased.name,
+                towedName: player.name,
+            });
         }
     }
 
@@ -455,14 +452,13 @@ export async function serveRemoveLimpet(playerId: number): Promise<CommandResult
             };
         },
         async (result) => {
-            const body = `Your limpet mine attached to ${player.name}'s ship was removed at the starbase.`;
             await notifyDefenseOwners({
                 ownerPlayerId: result.ownerPlayerId,
                 ownerClanId: result.ownerClanId,
                 excludePlayerId: playerId,
                 event: { type: Events.SeekerMineRemoved.name, victimName: player.name },
                 mailSubject: 'Mine Tracking',
-                mails: [{ kind: 'limpet_removed', body }],
+                mailKind: 'limpet_removed',
             });
             return { outcome: 'ok', fee: result.fee, credits: result.credits };
         },

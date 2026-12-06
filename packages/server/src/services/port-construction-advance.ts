@@ -69,11 +69,11 @@ async function resolveRecipients(row: PortConstructionRow, client: Queryable): P
 async function mailAll(
     recipients: number[],
     kind: string,
-    body: string,
+    payload: object,
     client: Queryable,
 ): Promise<void> {
     for (const rid of recipients) {
-        await insertSystemMemo(rid, SENDER_LABEL, kind, body, client);
+        await insertSystemMemo(rid, SENDER_LABEL, kind, null, payload, client);
     }
 }
 
@@ -154,13 +154,8 @@ export async function runAdvancePortConstructions(): Promise<number> {
             if (drained === null) {
                 await recordConstructionAdvanceAttempt(row.sector_id, false, client);
                 const cost = PORT_CONSTRUCTION_COSTS[row.port_class as PortClass];
-                const body =
-                    `Construction of "${row.port_name}" at sector ${row.sector_number} ` +
-                    `paused: no planet in sector has the required ${drainReq.ore} ` +
-                    `Fuel Ore, ${drainReq.org} Organics, and ${drainReq.equ} Equipment ` +
-                    `for today's progress. Build remains at day ${row.days_completed}/${cost.days}.`;
-                await mailAll(recipients, KIND_HALTED, body, client);
                 const report = {
+                    type: Events.PortConstructionReported.name,
                     event: 'halted' as const,
                     portName: row.port_name,
                     sector: row.sector_number,
@@ -170,6 +165,7 @@ export async function runAdvancePortConstructions(): Promise<number> {
                     org: drainReq.org,
                     equ: drainReq.equ,
                 };
+                await mailAll(recipients, KIND_HALTED, report, client);
                 await recordGameEvent(
                     row.universe_id,
                     {
@@ -190,28 +186,30 @@ export async function runAdvancePortConstructions(): Promise<number> {
 
             if (newDaysCompleted >= row.days_required) {
                 await promoteToPort({ ...row, days_completed: newDaysCompleted }, client);
-                const body =
-                    `Your StarPort "${row.port_name}" is complete at sector ${row.sector_number}. ` +
-                    `It's now open for business.`;
-                await mailAll(recipients, KIND_COMPLETED, body, client);
-                return {
-                    recipients,
-                    report: {
-                        event: 'completed' as const,
-                        portName: row.port_name,
-                        sector: row.sector_number,
-                        day: newDaysCompleted,
-                        daysRequired: row.days_required,
-                    },
+                const report = {
+                    type: Events.PortConstructionReported.name,
+                    event: 'completed' as const,
+                    portName: row.port_name,
+                    sector: row.sector_number,
+                    day: newDaysCompleted,
+                    daysRequired: row.days_required,
                 };
+                await mailAll(recipients, KIND_COMPLETED, report, client);
+                return { recipients, report };
             }
 
-            const body =
-                `Construction of "${row.port_name}" at sector ${row.sector_number} ` +
-                `advanced — day ${newDaysCompleted}/${row.days_required}. ` +
-                `Consumed ${drainReq.ore} Fuel Ore, ${drainReq.org} Organics, ` +
-                `${drainReq.equ} Equipment from a planet in the sector.`;
-            await mailAll(recipients, KIND_ADVANCED, body, client);
+            const report = {
+                type: Events.PortConstructionReported.name,
+                event: 'advanced' as const,
+                portName: row.port_name,
+                sector: row.sector_number,
+                day: newDaysCompleted,
+                daysRequired: row.days_required,
+                ore: drainReq.ore,
+                org: drainReq.org,
+                equ: drainReq.equ,
+            };
+            await mailAll(recipients, KIND_ADVANCED, report, client);
             await recordGameEvent(
                 row.universe_id,
                 {
@@ -224,26 +222,11 @@ export async function runAdvancePortConstructions(): Promise<number> {
                 },
                 client,
             );
-            return {
-                recipients,
-                report: {
-                    event: 'advanced' as const,
-                    portName: row.port_name,
-                    sector: row.sector_number,
-                    day: newDaysCompleted,
-                    daysRequired: row.days_required,
-                    ore: drainReq.ore,
-                    org: drainReq.org,
-                    equ: drainReq.equ,
-                },
-            };
+            return { recipients, report };
         });
         acted++;
         for (const rid of sent.recipients) {
-            void sendEnvelope(rid, {
-                type: Events.PortConstructionReported.name,
-                ...sent.report,
-            });
+            void sendEnvelope(rid, sent.report);
         }
     }
     return acted;

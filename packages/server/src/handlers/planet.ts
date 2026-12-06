@@ -252,15 +252,11 @@ export async function serveDestroyPlanet(
             planetName,
             cause: 'buster',
             occupantIds,
-            occupantMailBody:
-                `${player.name} destroyed planet ${planetName} in sector ${ownership.sector_number} ` +
-                `while you were on the surface. You escaped to your ship.`,
             sender: { kind: 'player', playerId, displayName: player.name },
             excludePlayerId: playerId,
         });
 
         const { notifyAndMail } = await import('../services/notify.js');
-        const body = `${player.name} destroyed planet ${planetName} in sector ${ownership.sector_number}.`;
         const destroyedEvent = {
             type: Events.PlanetDestroyedReported.name,
             byName: player.name,
@@ -272,7 +268,6 @@ export async function serveDestroyPlanet(
                 recipientId: ownership.owner_player_id,
                 sender: { kind: 'player', playerId, displayName: player.name },
                 kind: 'planet_destroyed',
-                body,
                 event: destroyedEvent,
             });
         } else if (ownership.owner_clan_id !== null) {
@@ -284,7 +279,6 @@ export async function serveDestroyPlanet(
                     recipientId: m.id,
                     sender: { kind: 'player', playerId, displayName: player.name },
                     kind: 'planet_destroyed',
-                    body,
                     event: destroyedEvent,
                 });
             }
@@ -853,7 +847,6 @@ export async function serveClaimPlanet(
     };
     const notifyPreviousOwnerAndReply = async (): Promise<CommandResult<'ClaimPlanet'>> => {
         const { notifyAndMail } = await import('../services/notify.js');
-        const body = `${player.name} claimed planet ${planetName} in sector ${previousOwner.sector_number}.`;
         const claimedEvent = {
             type: Events.PlanetClaimedReported.name,
             byName: player.name,
@@ -865,7 +858,6 @@ export async function serveClaimPlanet(
                 recipientId: previousOwner.owner_player_id,
                 sender: { kind: 'player', playerId, displayName: player.name },
                 kind: 'planet_claimed',
-                body,
                 event: claimedEvent,
             });
         } else if (
@@ -880,7 +872,6 @@ export async function serveClaimPlanet(
                     recipientId: m.id,
                     sender: { kind: 'player', playerId, displayName: player.name },
                     kind: 'planet_claimed',
-                    body,
                     event: claimedEvent,
                 });
             }

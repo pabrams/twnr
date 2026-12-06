@@ -39,7 +39,6 @@ export async function serveTowSpacecraft(
                 recipientId: state.towed_owner_player_id,
                 sender: { kind: 'player', playerId, displayName: player.name },
                 kind: 'tow',
-                body: `I released the tow line on your ship in sector ${player.sector}.`,
                 event: {
                     type: Events.ShipTowReleased.name,
                     byName: player.name,
@@ -173,13 +172,10 @@ export async function serveTowAttach(
                     towingName: player.name,
                 });
             }
-            await insertMemo(
-                result.pilotPlayerId,
-                playerId,
-                null,
-                'tow',
-                `I attached a tow line to your ship in sector ${player.sector}.`,
-            );
+            await insertMemo(result.pilotPlayerId, playerId, null, 'tow', null, {
+                type: Events.TowAttached.name,
+                towingName: player.name,
+            });
         }
         return {
             outcome: 'ok' as const,

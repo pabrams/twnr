@@ -300,12 +300,7 @@ export async function serveMineDisruptor(
                     intruderName: player.name,
                 },
                 mailSubject: 'Deployed Mines',
-                mails: [
-                    {
-                        kind: 'mines_disrupted',
-                        body: `Report Sector ${targetSector}: ${player.name} disrupted ${result.removed} of your mines. ${result.remaining} remain.`,
-                    },
-                ],
+                mailKind: 'mines_disrupted',
             });
         }
         return {

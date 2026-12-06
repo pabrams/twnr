@@ -120,7 +120,6 @@ export async function serveMove(
                 recipientId: towState.towed_owner_player_id,
                 sender: { kind: 'player', playerId, displayName: player.name },
                 kind: 'tow',
-                body: `I towed you from sector ${currentSector} to sector ${targetSector}.`,
                 event: {
                     type: Events.ShipTowed.name,
                     byName: player.name,
@@ -142,13 +141,10 @@ export async function serveMove(
                 towedName: player.name,
             });
         }
-        await insertMemo(
-            towerId,
-            playerId,
-            null,
-            'tow',
-            `I broke free of your tow line in sector ${currentSector}.`,
-        );
+        await insertMemo(towerId, playerId, null, 'tow', null, {
+            type: Events.TowReleased.name,
+            towedName: player.name,
+        });
     }
 
     const arrival = await arriveInSector(playerId);

@@ -10,6 +10,7 @@ export async function serveReadMail(playerId: number): Promise<CommandResult<'Re
             senderName: m.sender_name,
             kind: m.kind,
             body: m.body,
+            payload: (m.payload as { type: string } | null) ?? null,
             createdAt: m.created_at.toISOString(),
         })),
     };

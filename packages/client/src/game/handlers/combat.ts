@@ -174,17 +174,20 @@ export const droneWaveLaunched: EventHandler<'DroneWaveLaunched', CombatContext>
 
 export const shipAttacked: EventHandler<'ShipAttacked', CombatContext> = (ctx, msg) => {
     const attacker = msg.attackerName;
+    const sector = msg.sector;
     const shields = msg.defenderShieldsLost;
     const drones = msg.defenderDronesLost;
     ctx.io.term.writeln('');
     if (msg.destroyed) {
-        ctx.io.term.writeln(render(COMBAT.alertShipDestroyed, { attacker }));
+        ctx.io.term.writeln(render(COMBAT.alertShipDestroyed, { attacker, sector }));
     } else if (shields > 0 && drones > 0) {
-        ctx.io.term.writeln(render(COMBAT.alertShipAttacked, { attacker, shields, drones }));
+        ctx.io.term.writeln(
+            render(COMBAT.alertShipAttacked, { attacker, sector, shields, drones }),
+        );
     } else if (shields > 0) {
-        ctx.io.term.writeln(render(COMBAT.alertShipShieldsLost, { attacker, shields }));
+        ctx.io.term.writeln(render(COMBAT.alertShipShieldsLost, { attacker, sector, shields }));
     } else if (drones > 0) {
-        ctx.io.term.writeln(render(COMBAT.alertShipDronesLost, { attacker, drones }));
+        ctx.io.term.writeln(render(COMBAT.alertShipDronesLost, { attacker, sector, drones }));
     }
     renderAttributeChange(ctx, msg.expDelta ?? 0, msg.repDelta ?? 0, 'losing your ship');
 };

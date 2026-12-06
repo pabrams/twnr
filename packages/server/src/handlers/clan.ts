@@ -449,24 +449,12 @@ export async function serveClanTransfer(
         async (delivered) => {
             const senderName = await getPlayerDisplayName(senderId);
             const targetName = await getPlayerDisplayName(targetPlayerId);
-            const kindLabel =
-                kind === 'mines'
-                    ? mineType === 'seeker'
-                        ? 'Limpet mines'
-                        : 'Proximity mines'
-                    : kind;
-            const memoBody =
-                `Received ${delivered} ${kindLabel} from ${senderName}.` +
-                (kind !== 'credits' && delivered < quantity
-                    ? ` (${quantity - delivered} discarded — at capacity.)`
-                    : '');
 
             const { notifyAndMail } = await import('../services/notify.js');
             await notifyAndMail({
                 recipientId: targetPlayerId,
                 sender: { kind: 'player', playerId: senderId, displayName: senderName },
                 kind: `transfer_${kind}`,
-                body: memoBody,
                 event: {
                     type: Events.ClanTransferReceived.name,
                     fromName: senderName,
@@ -599,6 +587,7 @@ export async function serveClanDropMember(
                     senderName: leaderName,
                     kind: 'dropped',
                     body: `You have been dropped from ${clan.name} by ${leaderName}.`,
+                    payload: null,
                     createdAt: new Date().toISOString(),
                 },
             ],

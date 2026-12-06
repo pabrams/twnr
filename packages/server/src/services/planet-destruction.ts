@@ -15,7 +15,6 @@ export type PlanetDestructionNotice = {
     cause: EventPayload<'PlanetDestroyed'>['cause'];
     /** Players who were on the surface and have been lifted back to their ships. */
     occupantIds: number[];
-    occupantMailBody: string;
     sender: NotifySender;
     /** The destroyer, who already gets a result of their own. */
     excludePlayerId: number | null;
@@ -44,6 +43,7 @@ export async function notifyPlanetDestroyed(notice: PlanetDestructionNotice): Pr
     } as const;
 
     const occupants = notice.occupantIds.filter((id) => id !== notice.excludePlayerId);
+    const occupantMail = { ...alert, wasOnPlanet: true };
     for (const occupantId of occupants) {
         if (notice.sender.kind === 'player') {
             await insertMemo(
@@ -51,15 +51,11 @@ export async function notifyPlanetDestroyed(notice: PlanetDestructionNotice): Pr
                 notice.sender.playerId,
                 null,
                 MAIL_KIND,
-                notice.occupantMailBody,
+                null,
+                occupantMail,
             );
         } else {
-            await insertSystemMemo(
-                occupantId,
-                notice.sender.label,
-                MAIL_KIND,
-                notice.occupantMailBody,
-            );
+            await insertSystemMemo(occupantId, notice.sender.label, MAIL_KIND, null, occupantMail);
         }
         if (onlinePlayers[occupantId]) {
             sendEnvelope(occupantId, { ...alert, wasOnPlanet: true });

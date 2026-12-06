@@ -68,8 +68,10 @@ export {
 export {
     GalacticNewsEntrySchema,
     MemoSchema,
+    MailPayloadSchema,
     type GalacticNewsEntry,
     type Memo,
+    type MailPayload,
 } from './messaging.js';
 export {
     ShipCatalogEntrySchema,

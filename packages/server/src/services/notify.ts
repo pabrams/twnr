@@ -16,20 +16,19 @@ export function notifyTurnChange(playerId: number, turnsDelta: number, reason: s
     });
 }
 
-/** Records mail for the recipient and, when they are online, pushes the typed event. */
+/** Records the typed event as mail for the recipient and, when online, pushes it live. */
 export async function notifyAndMail(opts: {
     recipientId: number;
     sender: NotifySender;
     kind: string;
-    body: string;
     clanId?: number | null;
     event: ServerEnvelope;
 }): Promise<void> {
-    const { recipientId, sender, kind, body, clanId = null, event } = opts;
+    const { recipientId, sender, kind, clanId = null, event } = opts;
     if (sender.kind === 'player') {
-        await insertMemo(recipientId, sender.playerId, clanId, kind, body);
+        await insertMemo(recipientId, sender.playerId, clanId, kind, null, event);
     } else {
-        await insertSystemMemo(recipientId, sender.label, kind, body);
+        await insertSystemMemo(recipientId, sender.label, kind, null, event);
     }
     await sendEnvelope(recipientId, event);
 }

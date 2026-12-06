@@ -41,9 +41,6 @@ function destructionNotice(
         planetName,
         cause: 'collision',
         occupantIds,
-        occupantMailBody:
-            `Planet ${planetName} in sector ${collision.sector_number} was destroyed in a collision ` +
-            `with ${otherName} while you were on the surface. You escaped to your ship.`,
         sender: { kind: 'system', label: SENDER_LABEL },
         excludePlayerId: null,
     };
@@ -72,11 +69,20 @@ async function resolveCollision(
             client,
         )),
     ]);
-    const body =
-        `${collision.planet_name} collided with ${collision.colliding_with_name} ` +
-        `in sector ${collision.sector_number}. Both planets were destroyed.`;
     for (const recipientId of recipients) {
-        await insertSystemMemo(recipientId, SENDER_LABEL, KIND_COLLISION, body, client);
+        await insertSystemMemo(
+            recipientId,
+            SENDER_LABEL,
+            KIND_COLLISION,
+            null,
+            {
+                type: Events.PlanetCollisionReported.name,
+                planetName: collision.planet_name,
+                collidingWith: collision.colliding_with_name,
+                sector: collision.sector_number,
+            },
+            client,
+        );
     }
 
     const occupantIds = async (planetId: number) =>

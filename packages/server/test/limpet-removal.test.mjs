@@ -90,7 +90,7 @@ describe('Limpet removal at the starbase', () => {
             assert.equal((await ownerAlert).victimName, victimName);
 
             const mail = await pool.query(
-                `SELECT body FROM messages WHERE recipient_player_id = $1 AND kind = 'limpet_removed'`,
+                `SELECT payload FROM messages WHERE recipient_player_id = $1 AND kind = 'limpet_removed'`,
                 [owner.id],
             );
             assert.equal(mail.rows.length, 1);

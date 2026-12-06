@@ -16,7 +16,7 @@ export async function notifyDefenseOwners(opts: {
     excludePlayerId?: number;
     event: ServerEnvelope;
     mailSubject: string;
-    mails: { kind: string; body: string }[];
+    mailKind: string;
 }): Promise<number[]> {
     const recipients: number[] = [];
     if (opts.ownerPlayerId !== null) {
@@ -32,9 +32,7 @@ export async function notifyDefenseOwners(opts: {
         if (p && p.ws.readyState === WebSocket.OPEN) {
             sendEnvelope(id, opts.event);
         }
-        for (const mail of opts.mails) {
-            await insertSystemMemo(id, opts.mailSubject, mail.kind, mail.body);
-        }
+        await insertSystemMemo(id, opts.mailSubject, opts.mailKind, null, opts.event);
     }
     return recipients;
 }

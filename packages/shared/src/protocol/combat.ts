@@ -60,6 +60,7 @@ export const SectorMinesReported = defineEvent('sectorMinesReported', {
 });
 
 export const ShipAttacked = defineEvent('shipAttacked', {
+    sector: Int,
     attackerName: Str,
     destroyed: Bool,
     attackerDronesLost: Num,

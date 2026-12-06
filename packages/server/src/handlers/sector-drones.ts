@@ -323,18 +323,6 @@ export async function serveAttackSectorDrones(
         const { ownerId, ownerClanId, k, newShipDrones, newSectorDrones, victory } = result;
         if (victory) await leaveEncounter(playerId);
 
-        const mails = [
-            {
-                kind: 'drones_attacked',
-                body: `Report Sector ${sectorId}: ${player.name} is attacking!`,
-            },
-        ];
-        if (k > 0) {
-            mails.push({
-                kind: 'drones_destroyed',
-                body: `${player.name} destroyed ${k} of your drones in sector ${sectorId}`,
-            });
-        }
         const recipients = await notifyDefenseOwners({
             ownerPlayerId: ownerId,
             ownerClanId,
@@ -348,7 +336,7 @@ export async function serveAttackSectorDrones(
                 intruderName: player.name,
             },
             mailSubject: 'Deployed Drones',
-            mails,
+            mailKind: 'drones_attacked',
         });
         if (sectorDbId !== undefined && sectorDbId !== null) {
             for (const rid of recipients) {
@@ -455,12 +443,7 @@ export async function serveRetreatFromDrones(
                 intruderName: player.name,
             },
             mailSubject: 'Deployed Drones',
-            mails: [
-                {
-                    kind: 'drones_retreat',
-                    body: `Report Sector ${currentSector}: ${player.name} retreated from your drones.`,
-                },
-            ],
+            mailKind: 'drones_retreat',
         });
     }
 

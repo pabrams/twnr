@@ -39,10 +39,11 @@ export const COMBAT = makeDomain('COMBAT', {
         '\r\n[y][bm]{attacker}[/bm] launches a wave of drones at [bm]{defender}[/bm].[/y]',
 
     alertShipAttacked:
-        '[bm]{attacker}[/bm] attacked your ship! You lost [by]{shields}[/by] shield(s) and [by]{drones}[/by] drone(s).',
+        '[bm]{attacker}[/bm] attacked your ship in sector [bc]{sector}[/bc]! You lost [by]{shields}[/by] shield(s) and [by]{drones}[/by] drone(s).',
     alertShipShieldsLost:
-        '[bm]{attacker}[/bm] attacked your ship! You lost [by]{shields}[/by] shield(s).',
+        '[bm]{attacker}[/bm] attacked your ship in sector [bc]{sector}[/bc]! You lost [by]{shields}[/by] shield(s).',
     alertShipDronesLost:
-        '[bm]{attacker}[/bm] attacked your ship! You lost [by]{drones}[/by] drone(s).',
-    alertShipDestroyed: '[br]*** [bm]{attacker}[/bm] destroyed your ship! ***[/br]',
+        '[bm]{attacker}[/bm] attacked your ship in sector [bc]{sector}[/bc]! You lost [by]{drones}[/by] drone(s).',
+    alertShipDestroyed:
+        '[br]*** [bm]{attacker}[/bm] destroyed your ship in sector [bc]{sector}[/bc]! ***[/br]',
 });

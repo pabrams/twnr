@@ -32,7 +32,7 @@ async function createPlayer(name, sector = 1) {
 
 async function memosFor(playerId, kind) {
     const res = await pool.query(
-        'SELECT kind, body, sender_player_id FROM messages WHERE recipient_player_id = $1 AND kind = $2 ORDER BY id',
+        'SELECT kind, body, payload, sender_player_id FROM messages WHERE recipient_player_id = $1 AND kind = $2 ORDER BY id',
         [playerId, kind],
     );
     return res.rows;
@@ -108,7 +108,7 @@ describe('Tow notifications', () => {
             await attachedLive;
             const attachMail = await memosFor(pilot.id, 'tow');
             assert.equal(attachMail.length, 1);
-            assert.match(attachMail[0].body, /attached a tow line/);
+            assert.equal(attachMail[0].payload.type, 'towAttached');
             assert.equal(attachMail[0].sender_player_id, tower.id);
 
             // The pilot warps away: the tower is told live and by mail.
@@ -127,7 +127,7 @@ describe('Tow notifications', () => {
             await releasedLive;
             const towerMail = await memosFor(tower.id, 'tow');
             assert.equal(towerMail.length, 1);
-            assert.match(towerMail[0].body, /broke free of your tow line/);
+            assert.equal(towerMail[0].payload.type, 'towReleased');
             assert.equal(towerMail[0].sender_player_id, pilot.id);
         } finally {
             await closeWS(wsT);
@@ -169,7 +169,7 @@ describe('Tow notifications', () => {
             assert.equal(typeof released.sector, 'number');
 
             const mail = await memosFor(pilot.id, 'tow');
-            const release = mail.filter((m) => /released the tow line/.test(m.body));
+            const release = mail.filter((m) => m.payload?.type === 'shipTowReleased');
             assert.equal(release.length, 1);
             assert.equal(release[0].sender_player_id, tower.id);
         } finally {

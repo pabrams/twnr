@@ -123,7 +123,7 @@ export async function resolveProximityMines(playerId: number): Promise<Proximity
     });
 
     if (!result) return null;
-    sendEnvelope(playerId, {
+    const hitEvent = {
         type: Events.ProximityMineHit.name,
         sector: player.sector,
         detonations: result.detonations,
@@ -131,21 +131,17 @@ export async function resolveProximityMines(playerId: number): Promise<Proximity
         shieldsLost: result.shieldsLost,
         dronesLost: result.dronesLost,
         destroyed: result.destroyed,
-    });
+    };
+    sendEnvelope(playerId, hitEvent);
 
-    const victimBody = result.destroyed
-        ? `You hit ${result.detonations} proximity mine(s) in sector ${player.sector}. Your ship was destroyed.`
-        : `You hit ${result.detonations} proximity mine(s) in sector ${player.sector}. You lost ${result.dronesLost} drone(s) and ${result.shieldsLost} shield(s).`;
     await insertSystemMemo(
         playerId,
         'Mine Field',
         result.destroyed ? 'mine_destroyed' : 'mine_hit',
-        victimBody,
+        null,
+        hitEvent,
     );
 
-    const ownerBody = result.destroyed
-        ? `Report Sector ${player.sector}: ${player.name} hit ${result.detonations} of your mines and was destroyed. ${result.minesRemaining} remain.`
-        : `Report Sector ${player.sector}: ${player.name} hit ${result.detonations} of your mines. ${result.minesRemaining} remain.`;
     await notifyDefenseOwners({
         ownerPlayerId: result.ownerPlayerId,
         ownerClanId: result.ownerClanId,
@@ -160,7 +156,7 @@ export async function resolveProximityMines(playerId: number): Promise<Proximity
             victimDestroyed: result.destroyed,
         },
         mailSubject: 'Deployed Mines',
-        mails: [{ kind: 'mines_detonated', body: ownerBody }],
+        mailKind: 'mines_detonated',
     });
 
     return result;
@@ -200,12 +196,7 @@ export async function resolveSeekerMines(playerId: number): Promise<{
             await deleteSeekerAttachment(shipId, client);
         }
 
-        await setSeekerAttachment(
-            shipId,
-            mineRow.owner_player_id,
-            mineRow.owner_clan_id,
-            client,
-        );
+        await setSeekerAttachment(shipId, mineRow.owner_player_id, mineRow.owner_clan_id, client);
 
         return {
             newOwnerPlayerId: mineRow.owner_player_id,
@@ -235,7 +226,7 @@ export async function resolveSeekerMines(playerId: number): Promise<{
             targetOwnerName: player.name,
         },
         mailSubject: 'Deployed Mines',
-        mails: [{ kind: 'limpet_activated', body: `Limpet mine in ${player.sector} activated.` }],
+        mailKind: 'limpet_activated',
     });
 
     return outcome;

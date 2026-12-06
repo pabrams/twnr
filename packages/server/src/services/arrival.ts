@@ -71,12 +71,7 @@ export async function arriveInSector(playerId: number): Promise<Arrival> {
             intruderName: player.name,
         },
         mailSubject: 'Deployed Drones',
-        mails: [
-            {
-                kind: 'drones_intrusion',
-                body: `Report Sector ${player.sector}: ${player.name} entered sector.`,
-            },
-        ],
+        mailKind: 'drones_intrusion',
     });
 
     return {

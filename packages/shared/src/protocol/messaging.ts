@@ -15,11 +15,16 @@ export const GalacticNewsEntrySchema = z.object({
 
 export type GalacticNewsEntry = z.infer<typeof GalacticNewsEntrySchema>;
 
+/** A stored server event envelope; clients render mail from it by `type`. */
+export const MailPayloadSchema = z.looseObject({ type: Str });
+export type MailPayload = z.infer<typeof MailPayloadSchema>;
+
 export const MemoSchema = z.object({
     id: Int,
     senderName: StrOrNull,
     kind: Str,
-    body: Str,
+    body: StrOrNull,
+    payload: MailPayloadSchema.nullable(),
     createdAt: Str,
 });
 export type Memo = z.infer<typeof MemoSchema>;
