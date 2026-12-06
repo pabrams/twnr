@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineNamedReply, outcomes } from './define.js';
+import { defineCommand, defineEvent, defineNamedReply, outcomes } from './define.js';
 
 import {
     Commodity3,
@@ -303,4 +303,19 @@ export const UpgradePort = defineCommand('upgradePort', {
             newStock: Num,
         },
     }),
+});
+
+/**
+ * Daily construction progress, sent to the port's owner(s).
+ * ore/org/equ are the daily drain: consumed when advanced, missing when halted.
+ */
+export const PortConstructionReported = defineEvent('portConstructionReported', {
+    event: z.enum(['advanced', 'completed', 'halted']),
+    portName: Str,
+    sector: Int,
+    day: Int,
+    daysRequired: Int,
+    ore: Int.optional(),
+    org: Int.optional(),
+    equ: Int.optional(),
 });

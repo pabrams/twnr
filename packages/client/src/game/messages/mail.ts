@@ -35,6 +35,4 @@ export const MAIL = makeDomain('MAIL', {
     clanMemoTypeBanner:
         '\r\n[by]Type memo [<ENTER> to send line. Blank line to end transmission][/by]',
     clanMemoLinePrompt: '[by]M:[/by] ',
-    noticeHeader: '\r\n[bc]Notice from[/bc] [by]{name}[/by][bc]:[/bc]',
-    noticeBodyLine: '{line}',
 });

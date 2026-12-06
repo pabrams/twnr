@@ -11,7 +11,6 @@ import { listPlayersOnPlanet } from '../db/queries/player.js';
 import { recordGameEvent } from './game-events.js';
 import { notifyPlanetDestroyed, type PlanetDestructionNotice } from './planet-destruction.js';
 import { Events } from '@twnr/shared';
-import { onlinePlayers } from '../state/players.js';
 import { sendEnvelope } from '../state/messaging.js';
 
 const SENDER_LABEL = 'Galactic Planet Registry';
@@ -50,7 +49,12 @@ function destructionNotice(
     };
 }
 
-type OwnerNotice = { recipients: number[]; body: string };
+type OwnerNotice = {
+    recipients: number[];
+    planetName: string;
+    collidingWith: string;
+    sector: number;
+};
 
 async function resolveCollision(
     collision: DueCollisionRow,
@@ -108,7 +112,15 @@ async function resolveCollision(
         },
         client,
     );
-    return { notices, ownerNotice: { recipients: [...recipients], body } };
+    return {
+        notices,
+        ownerNotice: {
+            recipients: [...recipients],
+            planetName: collision.planet_name,
+            collidingWith: collision.colliding_with_name,
+            sector: collision.sector_number,
+        },
+    };
 }
 
 export async function resolveDuePlanetCollisions(): Promise<number> {
@@ -132,13 +144,12 @@ export async function resolveDuePlanetCollisions(): Promise<number> {
     });
     for (const owner of ownerNotices) {
         for (const rid of owner.recipients) {
-            if (onlinePlayers[rid]) {
-                sendEnvelope(rid, {
-                    type: Events.Notice.name,
-                    senderLabel: SENDER_LABEL,
-                    body: owner.body,
-                });
-            }
+            void sendEnvelope(rid, {
+                type: Events.PlanetCollisionReported.name,
+                planetName: owner.planetName,
+                collidingWith: owner.collidingWith,
+                sector: owner.sector,
+            });
         }
     }
     for (const notice of notices) {

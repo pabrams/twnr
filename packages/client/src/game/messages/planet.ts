@@ -235,6 +235,8 @@ export const PLANET = makeDomain('PLANET', {
         '\r\n[br][bm]{name}[/bm] destroyed planet {planet} in sector [by]{sector}[/by].[/br]',
     planetClaimedReported:
         '\r\n[by][bm]{name}[/bm] claimed planet {planet} in sector [bc]{sector}[/bc].[/by]',
+    planetCollisionReported:
+        '\r\n[br]{planet} collided with {collidingWith} in sector [by]{sector}[/by]. Both planets were destroyed.[/br]',
 
     playerLandsPlanet: '\r\n[y][bm]{name}[/bm] lands on {planet}.[/y]',
     playerLandsPlanetUnknown: '\r\n[y][bm]{name}[/bm] lands on a planet.[/y]',

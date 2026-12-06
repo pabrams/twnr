@@ -34,11 +34,6 @@ export const HailReceived = defineEvent('hailReceived', {
     body: Str,
 });
 
-export const Notice = defineEvent('notice', {
-    senderLabel: StrOrNull,
-    body: Str,
-});
-
 export const ReadMail = defineCommand('readMail', {
     request: {},
     reply: outcomes({

@@ -109,6 +109,11 @@ export const SeekerMinePickedUp = defineEvent('seekerMinePickedUp', {
     targetOwnerName: Str,
 });
 
+/** Sent to the limpet's owner when a starbase attendant removes it from a ship. */
+export const SeekerMineRemoved = defineEvent('seekerMineRemoved', {
+    victimName: Str,
+});
+
 export const Move = defineCommand('move', {
     request: {
         sector: SectorNumber,

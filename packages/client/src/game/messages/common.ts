@@ -27,4 +27,7 @@ export const COMMON = makeDomain('COMMON', {
     error: '\r\n[r]{message}[/r]',
     invalidSelection: '[br]Invalid selection.[/br]',
     unknownCommand: 'Unknown command: {cmd}',
+
+    turnsDeducted: '\r\n{count} turn(s) deducted for {reason}.',
+    turnsGranted: '\r\n{count} turn(s) granted for {reason}.',
 });

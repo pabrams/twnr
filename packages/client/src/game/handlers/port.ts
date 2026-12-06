@@ -15,7 +15,7 @@ import { type DisplayStarbaseCtx } from '../display-starbase.js';
 import { type MenuArgsSlot } from '../routines/types.js';
 import { askNumber } from '../routines/prompts.js';
 import { awaitResponse } from '../routines/io.js';
-import type { ReplyHandler } from './index.js';
+import type { ReplyHandler, EventHandler } from './index.js';
 import { fmt, refreshMinimap, renderAttributeChange, type RefreshMinimapCtx } from './utils.js';
 
 type PortContext = Pick<GameContext, 'catalogs' | 'input' | 'io' | 'starbase' | 'world'> &
@@ -251,6 +251,29 @@ async function runTradeRoutine(
     }
     ctx.io.sendMsg(command(Commands.Undock, {}));
 }
+
+const CONSTRUCTION_NOTICES = {
+    advanced: PORT.constructionAdvanced,
+    completed: PORT.constructionCompleted,
+    halted: PORT.constructionHalted,
+} as const;
+
+export const portConstructionReported: EventHandler<'PortConstructionReported', PortContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln(
+        render(CONSTRUCTION_NOTICES[msg.event], {
+            port: msg.portName,
+            sector: msg.sector,
+            day: msg.day,
+            daysRequired: msg.daysRequired,
+            ore: msg.ore,
+            org: msg.org,
+            equ: msg.equ,
+        }),
+    );
+};
 
 export const undock: ReplyHandler<'Undock', PortContext> = (ctx, msg) => {
     ctx.world.mode = Menu.Sector;

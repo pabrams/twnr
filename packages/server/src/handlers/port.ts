@@ -460,7 +460,7 @@ export async function serveRemoveLimpet(playerId: number): Promise<CommandResult
                 ownerPlayerId: result.ownerPlayerId,
                 ownerClanId: result.ownerClanId,
                 excludePlayerId: playerId,
-                event: { type: Events.Notice.name, senderLabel: 'Mine Tracking', body },
+                event: { type: Events.SeekerMineRemoved.name, victimName: player.name },
                 mailSubject: 'Mine Tracking',
                 mails: [{ kind: 'limpet_removed', body }],
             });

@@ -187,6 +187,14 @@ export const seekerMinePickedUp: EventHandler<'SeekerMinePickedUp', SectorDefens
     );
 };
 
+export const seekerMineRemoved: EventHandler<'SeekerMineRemoved', SectorDefensesContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln('');
+    ctx.io.term.writeln(render(DEFENSES.alertLimpetRemoved, { name: msg.victimName }));
+};
+
 export const sectorDronesReported: EventHandler<'SectorDronesReported', SectorDefensesContext> = (
     ctx,
     msg,

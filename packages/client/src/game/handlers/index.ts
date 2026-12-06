@@ -55,6 +55,7 @@ const handlers: HandlerMap = {
     [Events.PlayerMoved.name]: lifecycle.playerMoved,
     [Events.SectorActivity.name]: lifecycle.sectorActivity,
     [Events.RateLimited.name]: lifecycle.rateLimited,
+    [Events.TurnsAdjusted.name]: lifecycle.turnsAdjusted,
     [Commands.PlayersOnline.reply.name]: lifecycle.playersOnline,
     [Commands.Neighborhood.reply.name]: lifecycle.neighborhood,
     [Commands.StarbaseInfo.reply.name]: lifecycle.starbaseInfo,
@@ -71,6 +72,7 @@ const handlers: HandlerMap = {
     [Commands.DockStarbase.reply.name]: port.dockStarbase,
     [Commands.RemoveLimpet.reply.name]: port.removeLimpet,
     [Commands.LeaveStarbase.reply.name]: port.leaveStarbase,
+    [Events.PortConstructionReported.name]: port.portConstructionReported,
 
     [Commands.BuyDrones.reply.name]: hardwareStore.buyDrones,
     [Commands.BuyShields.reply.name]: hardwareStore.buyShields,
@@ -97,6 +99,7 @@ const handlers: HandlerMap = {
     [Events.PlanetDestroyed.name]: planet.planetDestroyed,
     [Events.PlanetDestroyedReported.name]: planet.planetDestroyedReported,
     [Events.PlanetClaimedReported.name]: planet.planetClaimedReported,
+    [Events.PlanetCollisionReported.name]: planet.planetCollisionReported,
     [Commands.LeavePlanet.reply.name]: planet.leavePlanet,
     [Commands.ListPlanets.reply.name]: planet.listPlanets,
 
@@ -113,6 +116,7 @@ const handlers: HandlerMap = {
     [Events.ProximityMineHit.name]: sectorDefenses.proximityMineHit,
     [Events.SeekerMineAttached.name]: sectorDefenses.seekerMineAttached,
     [Events.SeekerMinePickedUp.name]: sectorDefenses.seekerMinePickedUp,
+    [Events.SeekerMineRemoved.name]: sectorDefenses.seekerMineRemoved,
     [Events.SectorDronesReported.name]: sectorDefenses.sectorDronesReported,
     [Events.SectorMinesReported.name]: sectorDefenses.sectorMinesReported,
     [Events.SectorDefensesChanged.name]: sectorDefenses.sectorDefensesChanged,
@@ -120,7 +124,6 @@ const handlers: HandlerMap = {
     [Events.MailReceived.name]: mail.mailReceived,
     [Events.ClanMemoReceived.name]: mail.clanMemoReceived,
     [Events.HailReceived.name]: mail.hailReceived,
-    [Events.Notice.name]: mail.notice,
     [Events.ClanMembershipChanged.name]: clan.clanMembershipChanged,
     [Events.ClanTransferReceived.name]: clan.clanTransferReceived,
 

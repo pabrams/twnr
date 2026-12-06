@@ -381,6 +381,19 @@ export const planetClaimedReported: EventHandler<'PlanetClaimedReported', Planet
     );
 };
 
+export const planetCollisionReported: EventHandler<'PlanetCollisionReported', PlanetContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln(
+        render(PLANET.planetCollisionReported, {
+            planet: msg.planetName,
+            collidingWith: msg.collidingWith,
+            sector: msg.sector,
+        }),
+    );
+};
+
 export const leavePlanet: ReplyHandler<'LeavePlanet', PlanetContext> = (ctx) => {
     ctx.world.mode = Menu.Sector;
     ctx.io.term.writeln(render(PLANET.leftPlanet));

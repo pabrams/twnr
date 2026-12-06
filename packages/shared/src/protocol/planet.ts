@@ -93,6 +93,13 @@ export const PlanetClaimedReported = defineEvent('planetClaimedReported', {
     sector: Int,
 });
 
+/** Sent to both planets' owners when intersecting orbits destroy them. */
+export const PlanetCollisionReported = defineEvent('planetCollisionReported', {
+    planetName: Str,
+    collidingWith: Str,
+    sector: Int,
+});
+
 /** On Earth's sector the only planet is Earth, so the server lands the player straight away. */
 export const SectorPlanets = defineCommand('sectorPlanets', {
     request: {},

@@ -119,6 +119,15 @@ export const PORT = makeDomain('PORT', {
     upgradeExpGained: 'For upgrading this StarPort, you receive {exp} experience point(s).',
     upgradeComplete: 'StarPort upgraded!',
 
+    constructionAdvanced:
+        '\r\n[g]Construction of "{port}" at sector [bc]{sector}[/bc] advanced — day [by]{day}[/by]/[by]{daysRequired}[/by]. ' +
+        'Consumed [by]{ore}[/by] Fuel Ore, [by]{org}[/by] Organics, [by]{equ}[/by] Equipment from a planet in the sector.[/g]',
+    constructionCompleted:
+        '\r\n[bg]Your StarPort "{port}" is complete at sector [bc]{sector}[/bc]. It\'s now open for business.[/bg]',
+    constructionHalted:
+        '\r\n[y]Construction of "{port}" at sector [bc]{sector}[/bc] paused: no planet in sector has the required ' +
+        "{ore} Fuel Ore, {org} Organics, and {equ} Equipment for today's progress. Build remains at day {day}/{daysRequired}.[/y]",
+
     playerDocks: '\r\n[y][bm]{name}[/bm] docks at {port}.[/y]',
     playerDocksUnknown: '\r\n[y][bm]{name}[/bm] docks at the port.[/y]',
     playerUndocks: '\r\n[by]The [bm]{ship}[/bm] undocks from {port}.[/by]',

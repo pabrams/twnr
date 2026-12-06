@@ -130,6 +130,15 @@ export const sectorActivity: EventHandler<'SectorActivity', LifecycleContext> = 
     }
 };
 
+export const turnsAdjusted: EventHandler<'TurnsAdjusted', LifecycleContext> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(msg.delta > 0 ? COMMON.turnsDeducted : COMMON.turnsGranted, {
+            count: Math.abs(msg.delta),
+            reason: msg.reason,
+        }),
+    );
+};
+
 export const rateLimited: EventHandler<'RateLimited', LifecycleContext> = (ctx) => {
     if (ctx.autopilot.path.length > 0) {
         const retrySector = ctx.autopilot.path[ctx.autopilot.step - 1];

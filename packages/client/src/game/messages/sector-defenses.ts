@@ -47,6 +47,8 @@ export const DEFENSES = makeDomain('DEFENSES', {
         '[bm]{intruder}[/bm] hit [by]{lost}[/by] of your mines in sector [bc]{sector}[/bc] and was destroyed! [by]{remaining}[/by] remain.',
     alertMinesDisrupted:
         '[bm]{intruder}[/bm] disrupted [by]{lost}[/by] of your mines in sector [bc]{sector}[/bc]. [by]{remaining}[/by] remain.',
+    alertLimpetRemoved:
+        "Your limpet mine attached to [bm]{name}[/bm]'s ship was removed at the starbase.",
 
     dronesDeployed: '\r\n[y][bm]{name}[/bm] deploys some drones.[/y]',
     dronesCollectedSome: '\r\n[y][bm]{name}[/bm] collects some of the deployed drones.[/y]',

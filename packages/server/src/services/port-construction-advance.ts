@@ -27,7 +27,6 @@ import type { Queryable } from '../db/types.js';
 import { resolveOwner, type OwnerRef } from './owner.js';
 import { recordGameEvent } from './game-events.js';
 import { Events } from '@twnr/shared';
-import { onlinePlayers } from '../state/players.js';
 import { sendEnvelope } from '../state/messaging.js';
 
 const SENDER_LABEL = 'StarPort Construction';
@@ -161,6 +160,16 @@ export async function runAdvancePortConstructions(): Promise<number> {
                     `Fuel Ore, ${drainReq.org} Organics, and ${drainReq.equ} Equipment ` +
                     `for today's progress. Build remains at day ${row.days_completed}/${cost.days}.`;
                 await mailAll(recipients, KIND_HALTED, body, client);
+                const report = {
+                    event: 'halted' as const,
+                    portName: row.port_name,
+                    sector: row.sector_number,
+                    day: row.days_completed,
+                    daysRequired: cost.days,
+                    ore: drainReq.ore,
+                    org: drainReq.org,
+                    equ: drainReq.equ,
+                };
                 await recordGameEvent(
                     row.universe_id,
                     {
@@ -173,7 +182,7 @@ export async function runAdvancePortConstructions(): Promise<number> {
                     },
                     client,
                 );
-                return { recipients, body };
+                return { recipients, report };
             }
 
             await recordConstructionAdvanceAttempt(row.sector_id, true, client);
@@ -185,7 +194,16 @@ export async function runAdvancePortConstructions(): Promise<number> {
                     `Your StarPort "${row.port_name}" is complete at sector ${row.sector_number}. ` +
                     `It's now open for business.`;
                 await mailAll(recipients, KIND_COMPLETED, body, client);
-                return { recipients, body };
+                return {
+                    recipients,
+                    report: {
+                        event: 'completed' as const,
+                        portName: row.port_name,
+                        sector: row.sector_number,
+                        day: newDaysCompleted,
+                        daysRequired: row.days_required,
+                    },
+                };
             }
 
             const body =
@@ -206,17 +224,26 @@ export async function runAdvancePortConstructions(): Promise<number> {
                 },
                 client,
             );
-            return { recipients, body };
+            return {
+                recipients,
+                report: {
+                    event: 'advanced' as const,
+                    portName: row.port_name,
+                    sector: row.sector_number,
+                    day: newDaysCompleted,
+                    daysRequired: row.days_required,
+                    ore: drainReq.ore,
+                    org: drainReq.org,
+                    equ: drainReq.equ,
+                },
+            };
         });
         acted++;
         for (const rid of sent.recipients) {
-            if (onlinePlayers[rid]) {
-                sendEnvelope(rid, {
-                    type: Events.Notice.name,
-                    senderLabel: SENDER_LABEL,
-                    body: sent.body,
-                });
-            }
+            void sendEnvelope(rid, {
+                type: Events.PortConstructionReported.name,
+                ...sent.report,
+            });
         }
     }
     return acted;

@@ -34,6 +34,12 @@ export const ProtocolError = defineEvent('protocolError', {
     message: Str,
 });
 
+/** Positive delta = turns deducted, negative = turns granted. */
+export const TurnsAdjusted = defineEvent('turnsAdjusted', {
+    delta: Int,
+    reason: Str,
+});
+
 export const StatsSnapshot = defineEvent('statsSnapshot', {
     traderName: Str,
     sector: Int,

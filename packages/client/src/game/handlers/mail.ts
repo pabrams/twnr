@@ -10,17 +10,6 @@ export const clanMemoReceived: EventHandler<'ClanMemoReceived', MailContext> = (
     ctx.io.term.writeln(render(MAIL.clanMemoNotification, { name: msg.senderName }));
 };
 
-export const notice: EventHandler<'Notice', MailContext> = (ctx, msg) => {
-    if (msg.senderLabel) {
-        ctx.io.term.writeln(render(MAIL.noticeHeader, { name: msg.senderLabel }));
-    } else {
-        ctx.io.term.writeln('');
-    }
-    for (const line of msg.body.split(/\r?\n/)) {
-        ctx.io.term.writeln(render(MAIL.noticeBodyLine, { line }));
-    }
-};
-
 export const hailReceived: EventHandler<'HailReceived', MailContext> = (ctx, msg) => {
     ctx.io.term.writeln(render(MAIL.hailIncomingHeader, { name: msg.senderName }));
     for (const line of msg.body.split(/\r?\n/)) {
