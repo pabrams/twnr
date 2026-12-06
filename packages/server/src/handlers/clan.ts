@@ -477,7 +477,15 @@ export async function serveClanTransfer(
                 },
             });
 
-            return { outcome: 'ok', kind, targetPlayerId, targetName, quantity, delivered };
+            return {
+                outcome: 'ok',
+                kind,
+                ...(kind === 'mines' ? { mineType } : {}),
+                targetPlayerId,
+                targetName,
+                quantity,
+                delivered,
+            };
         },
     );
 }

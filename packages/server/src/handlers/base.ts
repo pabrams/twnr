@@ -332,6 +332,7 @@ export async function serveBwarpInstall(playerId: number): Promise<CommandResult
         (result) => ({
             outcome: 'ok',
             range: result.range,
+            cost: universeConfig.bwarpCost,
             credits: result.credits,
         }),
     );

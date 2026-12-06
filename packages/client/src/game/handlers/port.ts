@@ -335,3 +335,17 @@ export const leaveStarbase: ReplyHandler<'LeaveStarbase', PortContext> = (ctx, m
     showSectorDisplay(ctx, msg);
     refreshMinimap(ctx);
 };
+
+export const buildPort: ReplyHandler<'BuildPort', PortContext> = (ctx, msg) => {
+    if (msg.outcome !== 'started') return;
+    ctx.io.term.writeln(render(PORT.buildExpGained, { exp: msg.experienceGained }));
+    ctx.io.term.writeln(render(PORT.buildAlignmentUp, { rep: msg.reputationGained }));
+    ctx.io.term.writeln(render(PORT.buildUnderway, { days: msg.daysRequired }));
+};
+
+export const upgradePort: ReplyHandler<'UpgradePort', PortContext> = (ctx, msg) => {
+    if (msg.outcome !== 'upgraded') return;
+    ctx.io.term.writeln(render(PORT.upgradeExpGained, { exp: msg.experienceGained }));
+    ctx.io.term.writeln(render(PORT.buildAlignmentUp, { rep: msg.reputationGained }));
+    ctx.io.term.writeln(render(PORT.upgradeComplete));
+};

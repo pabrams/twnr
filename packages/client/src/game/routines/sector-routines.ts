@@ -39,7 +39,6 @@ import {
 } from './prompts.js';
 import { awaitResponse, request } from './io.js';
 import { ensureHardwareCatalog } from './catalogs.js';
-import { renderAttributeChange } from '../handlers/utils.js';
 import { runDockFlow } from '../handlers/port.js';
 import { showLanded } from '../handlers/planet.js';
 
@@ -323,13 +322,7 @@ async function runBuildFlow(
     const trimmed = name.trim();
     if (trimmed.length === 0) return;
 
-    const result = await request(ctx, Commands.BuildPort, { portClass, portName: trimmed });
-    if (!result) return;
-    if (result.outcome === 'started') {
-        term.writeln(render(PORT.buildExpGained, { exp: result.experienceGained }));
-        term.writeln(render(PORT.buildAlignmentUp, { rep: result.reputationGained }));
-        term.writeln(render(PORT.buildUnderway, { days: result.daysRequired }));
-    }
+    ctx.io.sendMsg(command(Commands.BuildPort, { portClass, portName: trimmed }));
 }
 
 async function runUpgradeFlow(
@@ -397,16 +390,7 @@ async function runUpgradeFlow(
     if (units === null || units <= 0) return;
     const clamped = Math.min(units, affordable);
 
-    const result = await request(ctx, Commands.UpgradePort, {
-        commodity: c.commodity,
-        units: clamped,
-    });
-    if (!result) return;
-    if (result.outcome === 'upgraded') {
-        term.writeln(render(PORT.upgradeExpGained, { exp: result.experienceGained }));
-        term.writeln(render(PORT.buildAlignmentUp, { rep: result.reputationGained }));
-        term.writeln(render(PORT.upgradeComplete));
-    }
+    ctx.io.sendMsg(command(Commands.UpgradePort, { commodity: c.commodity, units: clamped }));
 }
 
 registerRoutine('jettisonMenu', async (ctx) => {
@@ -473,12 +457,7 @@ registerRoutine('releaseBeacon', async (ctx) => {
     ctx.io.term.write(render(SECTOR.beaconMessagePrompt));
     const message = await askLine(ctx, '');
     if (message === null) return;
-    const reply = await request(ctx, Commands.ReleaseBeacon, { message: message.slice(0, 41) });
-    if (!reply) return;
-    ctx.io.term.writeln(render(SECTOR.beaconLaunched));
-    if (reply.outcome === 'collision') {
-        ctx.io.term.writeln(render(SECTOR.beaconCollision));
-    }
+    ctx.io.sendMsg(command(Commands.ReleaseBeacon, { message: message.slice(0, 41) }));
 });
 
 registerRoutine('land', async (ctx) => {
@@ -521,9 +500,6 @@ registerRoutine('useTerraformDevice', async (ctx) => {
     const result = await request(ctx, Commands.UseTerraformDevice, {});
     if (!result) return;
     const planet = result.planet;
-    ctx.io.term.writeln(render(PLANET.terraformNarrative));
-    if (result.collision) ctx.io.term.writeln(render(PLANET.terraformCollision));
-    renderAttributeChange(ctx, result.expDelta ?? 0, result.repDelta ?? 0, 'creating a planet');
 
     const typeLabel = planet.displayType ?? planet.type;
     const rawName = await askLineRaw(ctx, render(PLANET.terraformNamePrompt, { type: typeLabel }));
@@ -535,15 +511,8 @@ registerRoutine('useTerraformDevice', async (ctx) => {
         });
         ownership = ch === 'c' ? 'clan' : 'personal';
     }
-    const setRes = await request(ctx, Commands.SetTerraformedPlanet, {
-        planetId: planet.id,
-        name,
-        ownership,
-    });
-    if (!setRes) return;
-    ctx.io.term.writeln(render(PLANET.terraformConfirmed, { name: setRes.name }));
-    ctx.io.term.writeln(
-        render(PLANET.terraformDevicesRemaining, { count: result.terraformDevices }),
+    ctx.io.sendMsg(
+        command(Commands.SetTerraformedPlanet, { planetId: planet.id, name, ownership }),
     );
 });
 
@@ -635,13 +604,6 @@ registerRoutine('transporterPad', async (ctx) => {
         if (result === null) return;
         if (result.type !== Commands.TransportToShip.reply.name) continue;
 
-        ctx.world.currentSector = result.targetSector;
-        ctx.io.term.writeln('');
-        ctx.io.term.writeln(render(COMPUTER.transporterSuccess));
-        ctx.io.term.writeln('');
-        ctx.io.term.writeln(
-            render(COMPUTER.transporterTurnsLeft, { turns: result.turnsRemaining }),
-        );
         const refreshed = await fetchScan();
         if (!refreshed) return;
         scan = refreshed;
@@ -654,14 +616,7 @@ registerRoutine('towSpacecraft', async (ctx) => {
     const reply = await request(ctx, Commands.TowSpacecraft, {});
     if (!reply) return;
 
-    if (reply.outcome === 'disengaged') {
-        ctx.io.term.writeln(render(TOW.towDisengaged));
-        return;
-    }
-    if (reply.outcome === 'none') {
-        ctx.io.term.writeln(render(TOW.towNoShips));
-        return;
-    }
+    if (reply.outcome === 'disengaged' || reply.outcome === 'none') return;
 
     const { manned, unmanned, sector } = reply;
     const viewerId = ctx.player.id;
@@ -684,12 +639,8 @@ registerRoutine('towSpacecraft', async (ctx) => {
         return render(SECTOR.ownershipRogue);
     };
 
-    const finalizeAttach = async (shipId: number) => {
-        const attach = await request(ctx, Commands.TowAttach, { shipId });
-        if (!attach) return;
-        ctx.io.term.writeln(
-            render(TOW.towEngaged, { name: attach.targetName, tpw: attach.turnsPerWarp }),
-        );
+    const finalizeAttach = (shipId: number) => {
+        ctx.io.sendMsg(command(Commands.TowAttach, { shipId }));
     };
 
     if (manned.length > 0) {

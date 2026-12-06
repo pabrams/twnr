@@ -141,15 +141,7 @@ registerRoutine('changeShipOwnership', async (ctx) => {
     const ch = await askChar(ctx, render(COMPUTER.ownershipPrompt), ['p', 'c']);
     if (ch === null) return;
     const ownership = ch === 'p' ? 'personal' : 'clan';
-    const result = await request(ctx, Commands.ChangeShipOwnership, { ownership });
-    if (!result) return;
-    ctx.io.term.writeln(
-        render(
-            result.ownership === 'clan'
-                ? COMPUTER.ownershipResultClan
-                : COMPUTER.ownershipResultPersonal,
-        ),
-    );
+    ctx.io.sendMsg(command(Commands.ChangeShipOwnership, { ownership }));
 });
 
 registerRoutine('readMail', async (ctx) => {
@@ -230,14 +222,7 @@ registerRoutine('hail', async (ctx) => {
         ctx.io.term.writeln(render(MAIL.hailEmpty));
         return;
     }
-    const sendResult = await request(ctx, Commands.HailSend, {
-        recipientPlayerId: resolved.recipientPlayerId,
-        body,
-    });
-    if (!sendResult) return;
-    if (sendResult.outcome === 'delivered') {
-        ctx.io.term.writeln(render(MAIL.hailTerminated));
-    } else if (sendResult.outcome === 'queued') {
-        ctx.io.term.writeln(render(MAIL.hailQueued));
-    }
+    ctx.io.sendMsg(
+        command(Commands.HailSend, { recipientPlayerId: resolved.recipientPlayerId, body }),
+    );
 });

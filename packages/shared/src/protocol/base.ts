@@ -101,6 +101,7 @@ export const BwarpInstall = defineCommand('bwarpInstall', {
     reply: outcomes({
         ok: {
             range: Num,
+            cost: Num,
             credits: Num,
         },
     }),

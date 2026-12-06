@@ -1,13 +1,12 @@
 import { Menu, Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { COMMON, PLANET } from '../messages/index.js';
+import { PLANET } from '../messages/index.js';
 import { echoCommand } from '../display.js';
 import { registerRoutine } from './types.js';
 import { askChar, askConfirm, askLineWithShortcuts, askNumber } from './prompts.js';
 import { request } from './io.js';
 import { fmt } from '../handlers/utils.js';
-import { showEncounterArrival } from '../handlers/combat.js';
 
 type Product3 = 'fuel' | 'organics' | 'equipment';
 const PRODUCT_BY_DIGIT: Record<string, Product3> = {
@@ -183,14 +182,7 @@ registerRoutine('claimPlanet', async (ctx) => {
     const ch = await askChar(ctx, render(PLANET.claimOwnershipPrompt), ['p', 'c']);
     if (ch === null) return;
     const ownership = ch === 'p' ? 'personal' : 'clan';
-    const result = await request(ctx, Commands.ClaimPlanet, { ownership });
-    if (!result) return;
-    ctx.io.term.writeln(
-        render(
-            result.ownership === 'clan' ? PLANET.claimSuccessClan : PLANET.claimSuccessPersonal,
-            { name: result.planetName },
-        ),
-    );
+    ctx.io.sendMsg(command(Commands.ClaimPlanet, { ownership }));
 });
 
 registerRoutine('destroyPlanet', (ctx) => {
@@ -264,18 +256,7 @@ registerRoutine('planetaryDefenseBastion', async (ctx) => {
 
     const ok = await askConfirm(ctx, render(PLANET.baseConstructPrompt), { defaultValue: false });
     if (!ok) return;
-    const result = await request(ctx, Commands.BuildBase, {});
-    if (!result) return;
-    if (result.outcome === 'started') {
-        term.writeln('');
-        term.writeln(
-            render(PLANET.baseConstructionStarted, {
-                level: result.targetLevel,
-                days: result.daysRequired,
-                completes: new Date(result.completesAt).toLocaleString(),
-            }),
-        );
-    }
+    ctx.io.sendMsg(command(Commands.BuildBase, {}));
 });
 
 registerRoutine('baseComputer', (ctx) => {
@@ -319,16 +300,7 @@ registerRoutine('treasuryTransfer', async (ctx) => {
     });
     if (amount === null) return;
 
-    const result = await request(ctx, Commands.TreasuryTransfer, { direction, amount });
-    if (!result) return;
-    term.writeln(
-        render(PLANET.treasuryTransferOk, {
-            amount: fmt(result.amount),
-            direction: result.direction === 'to' ? 'into' : 'from',
-            credits: fmt(result.credits),
-            treasury: fmt(result.treasury),
-        }),
-    );
+    ctx.io.sendMsg(command(Commands.TreasuryTransfer, { direction, amount }));
 });
 
 registerRoutine('scanSector', (ctx) => {
@@ -348,14 +320,7 @@ registerRoutine('baseTransporter', async (ctx) => {
             defaultValue: false,
         });
         if (!ok) return;
-        const result = await request(ctx, Commands.BwarpInstall, {});
-        if (!result) return;
-        term.writeln(
-            render(PLANET.bwarpInstallFlavor, {
-                range: result.range,
-                cost: fmt(info.installCost),
-            }),
-        );
+        ctx.io.sendMsg(command(Commands.BwarpInstall, {}));
         return;
     }
 
@@ -376,13 +341,6 @@ registerRoutine('baseTransporter', async (ctx) => {
             const upgrade = await request(ctx, Commands.BwarpUpgrade, {});
             if (!upgrade) return;
             currentRange = upgrade.range;
-            term.writeln(
-                render(PLANET.bwarpUpgradeFlavor, {
-                    cost: fmt(upgrade.cost),
-                    treasury: fmt(upgrade.treasury),
-                    range: upgrade.range,
-                }),
-            );
             continue;
         }
 
@@ -400,12 +358,6 @@ registerRoutine('baseTransporter', async (ctx) => {
         if (!distance) return;
         if (distance.outcome !== 'distance') return;
 
-        term.writeln(
-            render(PLANET.bwarpDistanceLine, {
-                sector: distance.targetSector,
-                hops: distance.hops,
-            }),
-        );
         if (distance.hops > distance.range) {
             term.writeln(
                 render(PLANET.bwarpOutOfRange, {
@@ -431,36 +383,10 @@ registerRoutine('baseTransporter', async (ctx) => {
         });
         if (!engage) continue;
 
+        // The dispatch handler renders the beam result and switches sector/mode.
         const beam = await request(ctx, Commands.BwarpBeam, { targetSector: target, commit: true });
         if (!beam) return;
-        if (beam.outcome === 'destroyed') {
-            term.writeln(render(COMMON.shipDestroyed, { reason: beam.reason }));
-            return;
-        }
-        if (beam.outcome === 'encounter') {
-            term.writeln(
-                render(PLANET.bwarpBeamedFlavor, {
-                    sector: beam.sector,
-                    hops: beam.hops,
-                    fuelUsed: fmt(beam.fuelUsed),
-                }),
-            );
-            ctx.world.currentSector = beam.sector;
-            showEncounterArrival(ctx, beam);
-            return;
-        }
-        if (beam.outcome !== 'beamed') continue;
-        term.writeln(
-            render(PLANET.bwarpBeamedFlavor, {
-                sector: beam.targetSector,
-                hops: beam.hops,
-                fuelUsed: fmt(beam.fuelUsed),
-            }),
-        );
-        ctx.world.mode = Menu.Sector;
-        ctx.world.currentSector = beam.targetSector;
-        ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
-        return;
+        if (beam.outcome !== 'distance') return;
     }
 });
 

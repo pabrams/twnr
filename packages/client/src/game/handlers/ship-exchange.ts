@@ -1,7 +1,7 @@
 import { Commands } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { TRANSACTION, SECTOR, PANEL } from '../messages/index.js';
+import { COMPUTER, TRANSACTION, SECTOR, PANEL } from '../messages/index.js';
 import { type DisplayCtx } from '../display.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
 import type { ReplyHandler } from './index.js';
@@ -123,3 +123,13 @@ function applyBuyShipResult(
 export const buyShipTradein: ReplyHandler<'BuyShipTradein', ShipExchangeContext> =
     applyBuyShipResult;
 export const buyShipNew: ReplyHandler<'BuyShipNew', ShipExchangeContext> = applyBuyShipResult;
+
+export const changeShipOwnership: ReplyHandler<'ChangeShipOwnership'> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(
+            msg.ownership === 'clan'
+                ? COMPUTER.ownershipResultClan
+                : COMPUTER.ownershipResultPersonal,
+        ),
+    );
+};

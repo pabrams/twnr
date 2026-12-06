@@ -1,12 +1,13 @@
-import { Menu } from '@twnr/shared';
+import { Commands, Menu, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { PLANET } from '../messages/index.js';
+import { COMMON, PLANET } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { showEarthMenu, type DisplayPlanetCtx } from '../display-planet.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
 import { type DisplayComputerCtx } from '../display-computer.js';
 import type { ReplyHandler, EventHandler } from './index.js';
+import { showEncounterArrival } from './combat.js';
 import {
     fmt,
     fmtCompact,
@@ -422,4 +423,102 @@ export const listPlanets: ReplyHandler<'ListPlanets', PlanetContext> = (ctx, msg
             );
         }
     }
+};
+
+export const buildBase: ReplyHandler<'BuildBase', PlanetContext> = (ctx, msg) => {
+    if (msg.outcome !== 'started') return;
+    ctx.io.term.writeln('');
+    ctx.io.term.writeln(
+        render(PLANET.baseConstructionStarted, {
+            level: msg.targetLevel,
+            days: msg.daysRequired,
+            completes: new Date(msg.completesAt).toLocaleString(),
+        }),
+    );
+};
+
+export const claimPlanet: ReplyHandler<'ClaimPlanet', PlanetContext> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(msg.ownership === 'clan' ? PLANET.claimSuccessClan : PLANET.claimSuccessPersonal, {
+            name: msg.planetName,
+        }),
+    );
+};
+
+export const treasuryTransfer: ReplyHandler<'TreasuryTransfer', PlanetContext> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(PLANET.treasuryTransferOk, {
+            amount: fmt(msg.amount),
+            direction: msg.direction === 'to' ? 'into' : 'from',
+            credits: fmt(msg.credits),
+            treasury: fmt(msg.treasury),
+        }),
+    );
+};
+
+export const bwarpInstall: ReplyHandler<'BwarpInstall', PlanetContext> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(PLANET.bwarpInstallFlavor, { range: msg.range, cost: fmt(msg.cost) }),
+    );
+};
+
+export const bwarpUpgrade: ReplyHandler<'BwarpUpgrade', PlanetContext> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(PLANET.bwarpUpgradeFlavor, {
+            cost: fmt(msg.cost),
+            treasury: fmt(msg.treasury),
+            range: msg.range,
+        }),
+    );
+};
+
+export const bwarpBeam: ReplyHandler<'BwarpBeam'> = (ctx, msg) => {
+    if (msg.outcome === 'distance') {
+        ctx.io.term.writeln(
+            render(PLANET.bwarpDistanceLine, { sector: msg.targetSector, hops: msg.hops }),
+        );
+        return;
+    }
+    if (msg.outcome === 'destroyed') {
+        ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
+        return;
+    }
+    if (msg.outcome === 'encounter') {
+        ctx.io.term.writeln(
+            render(PLANET.bwarpBeamedFlavor, {
+                sector: msg.sector,
+                hops: msg.hops,
+                fuelUsed: fmt(msg.fuelUsed),
+            }),
+        );
+        ctx.world.currentSector = msg.sector;
+        showEncounterArrival(ctx, msg);
+        return;
+    }
+    ctx.io.term.writeln(
+        render(PLANET.bwarpBeamedFlavor, {
+            sector: msg.targetSector,
+            hops: msg.hops,
+            fuelUsed: fmt(msg.fuelUsed),
+        }),
+    );
+    ctx.world.mode = Menu.Sector;
+    ctx.world.currentSector = msg.targetSector;
+    ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
+};
+
+export const useTerraformDevice: ReplyHandler<'UseTerraformDevice', PlanetContext> = (ctx, msg) => {
+    ctx.io.term.writeln(render(PLANET.terraformNarrative));
+    if (msg.collision) ctx.io.term.writeln(render(PLANET.terraformCollision));
+    renderAttributeChange(ctx, msg.expDelta ?? 0, msg.repDelta ?? 0, 'creating a planet');
+};
+
+export const setTerraformedPlanet: ReplyHandler<'SetTerraformedPlanet', PlanetContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln(render(PLANET.terraformConfirmed, { name: msg.name }));
+    ctx.io.term.writeln(
+        render(PLANET.terraformDevicesRemaining, { count: msg.terraformDevicesRemaining }),
+    );
 };

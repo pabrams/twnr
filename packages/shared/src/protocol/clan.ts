@@ -153,6 +153,7 @@ export const ClanTransfer = defineCommand('clanTransfer', {
     reply: outcomes({
         ok: {
             kind: z.enum(['credits', 'drones', 'shields', 'mines']),
+            mineType: MineTypeSchema.optional(),
             targetPlayerId: Int,
             targetName: Str,
             quantity: Num,

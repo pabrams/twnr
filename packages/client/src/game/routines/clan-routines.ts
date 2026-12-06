@@ -10,7 +10,7 @@ import {
 } from '../display-clan.js';
 import { registerRoutine } from './types.js';
 import { askChar, askConfirm, askLine, askMultiLine, askNumber } from './prompts.js';
-import { awaitResponse, request } from './io.js';
+import { request } from './io.js';
 import type { GameContext } from '../types.js';
 
 async function fetchClanMembers(
@@ -69,28 +69,14 @@ async function doTransfer(
     }
     const qty = await askNumber(ctx, render(CLAN.transferQtyPrompt), { min: 1 });
     if (qty === null) return;
-    const result = await request(ctx, Commands.ClanTransfer, {
-        kind,
-        targetPlayerId: target.playerId,
-        quantity: qty,
-        mineType,
-    });
-    if (!result) return;
-    ctx.io.term.writeln(
-        render(CLAN.transferSuccess, {
-            delivered: result.delivered,
-            kind: label,
-            target: result.targetName,
+    ctx.io.sendMsg(
+        command(Commands.ClanTransfer, {
+            kind,
+            targetPlayerId: target.playerId,
+            quantity: qty,
+            mineType,
         }),
     );
-    if (result.delivered < result.quantity) {
-        ctx.io.term.writeln(
-            render(CLAN.transferDiscarded, {
-                discarded: result.quantity - result.delivered,
-                kind: label,
-            }),
-        );
-    }
 }
 
 registerRoutine('clanTransferCredits', (ctx) =>
@@ -112,9 +98,7 @@ registerRoutine('clanMemo', async (ctx) => {
     ctx.io.term.writeln(render(MAIL.clanMemoTypeBanner));
     const body = await askMultiLine(ctx, render(MAIL.clanMemoLinePrompt));
     if (body === null || body.trim() === '') return;
-    const result = await request(ctx, Commands.ClanMemo, { body });
-    if (!result) return;
-    ctx.io.term.writeln(render(CLAN.memoSent, { count: result.recipientCount }));
+    ctx.io.sendMsg(command(Commands.ClanMemo, { body }));
 });
 
 registerRoutine('clanSetPassword', async (ctx) => {
@@ -127,9 +111,7 @@ registerRoutine('clanSetPassword', async (ctx) => {
         ctx.io.term.writeln(render(CLAN.passwordMismatch));
         return;
     }
-    const result = await request(ctx, Commands.ClanSetPassword, { newPassword: pw1 });
-    if (!result) return;
-    ctx.io.term.writeln(render(CLAN.setPasswordSuccess));
+    ctx.io.sendMsg(command(Commands.ClanSetPassword, { newPassword: pw1 }));
 });
 
 registerRoutine('clanDropMember', async (ctx) => {
@@ -142,9 +124,7 @@ registerRoutine('clanDropMember', async (ctx) => {
         defaultValue: false,
     });
     if (!ok) return;
-    const result = await request(ctx, Commands.ClanDropMember, { targetPlayerId: target.playerId });
-    if (!result) return;
-    ctx.io.term.writeln(render(CLAN.dropSuccess, { name: result.droppedName }));
+    ctx.io.sendMsg(command(Commands.ClanDropMember, { targetPlayerId: target.playerId }));
 });
 
 registerRoutine('clanLocations', async (ctx) => {
@@ -184,12 +164,7 @@ registerRoutine('clanMake', async (ctx) => {
         ctx.io.term.writeln(render(CLAN.passwordMismatch));
         return;
     }
-    const result = await request(ctx, Commands.ClanCreate, { name, password: pw1 });
-    if (!result) return;
-    ctx.player.clanId = result.clanId;
-    ctx.io.term.writeln(
-        render(CLAN.createSuccess, { number: result.clanNumber, name: result.name }),
-    );
+    ctx.io.sendMsg(command(Commands.ClanCreate, { name, password: pw1 }));
 });
 
 registerRoutine('clanJoin', async (ctx) => {
@@ -198,10 +173,7 @@ registerRoutine('clanJoin', async (ctx) => {
     if (name === null) return;
     const pw = await askLine(ctx, render(CLAN.passwordPrompt));
     if (pw === null) return;
-    const result = await request(ctx, Commands.ClanJoin, { name, password: pw });
-    if (!result) return;
-    ctx.player.clanId = result.clanId;
-    ctx.io.term.writeln(render(CLAN.joinSuccess, { number: result.clanNumber, name: result.name }));
+    ctx.io.sendMsg(command(Commands.ClanJoin, { name, password: pw }));
 });
 
 registerRoutine('clanLeave', async (ctx) => {
@@ -222,15 +194,7 @@ registerRoutine('clanLeave', async (ctx) => {
         ctx.io.term.writeln(render(CLAN.dissolveWarning));
         const ok = await askConfirm(ctx, render(CLAN.dissolveConfirm), { defaultValue: false });
         if (!ok) return;
-        const result = await request(ctx, Commands.ClanLeave, { confirmDissolve: true });
-        if (!result || result.outcome !== 'dissolved') return;
-        ctx.player.clanId = null;
-        ctx.io.term.writeln(
-            render(CLAN.leaveDissolved, {
-                personal: result.convertedToPersonal,
-                rogue: result.convertedToRogue,
-            }),
-        );
+        ctx.io.sendMsg(command(Commands.ClanLeave, { confirmDissolve: true }));
         return;
     }
 
@@ -251,10 +215,4 @@ registerRoutine('clanLeave', async (ctx) => {
     } else {
         ctx.io.sendMsg(command(Commands.ClanLeave, {}));
     }
-
-    const result = await awaitResponse(ctx, [Commands.ClanLeave.reply.name]);
-    if (result === null) return;
-    if (result.type !== Commands.ClanLeave.reply.name) return;
-    ctx.player.clanId = null;
-    ctx.io.term.writeln(render(CLAN.leaveLeft));
 });

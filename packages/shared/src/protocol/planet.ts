@@ -196,6 +196,7 @@ export const SetTerraformedPlanet = defineCommand('setTerraformedPlanet', {
             planetId: Int,
             name: Str,
             ownership: z.enum(['personal', 'clan']),
+            terraformDevicesRemaining: Num,
         },
     }),
 });

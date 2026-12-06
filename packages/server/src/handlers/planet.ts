@@ -445,6 +445,10 @@ export async function serveSetTerraformedPlanet(
         planetId,
         name: trimmedName,
         ownership,
+        terraformDevicesRemaining: await getShipHardwareQuantityByName(
+            playerId,
+            'terraform_device',
+        ),
     };
 }
 

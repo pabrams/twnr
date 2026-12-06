@@ -18,8 +18,7 @@ async function offerBeaconAttack(ctx: GameContext): Promise<void> {
         defaultValue: false,
     });
     if (!destroyBeacon) return;
-    const reply = await request(ctx, Commands.AttackBeacon, {});
-    if (reply?.destroyed) ctx.io.term.writeln(render(SECTOR.attackBeaconDestroyed));
+    await request(ctx, Commands.AttackBeacon, {});
 }
 
 async function attackPlayer(ctx: GameContext, target: AttackTarget): Promise<void> {
