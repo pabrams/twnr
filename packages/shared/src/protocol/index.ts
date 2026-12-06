@@ -11,6 +11,7 @@ import * as ship from './ship.js';
 import * as clan from './clan.js';
 import * as messaging from './messaging.js';
 import * as catalog from './catalog.js';
+import * as scripts from './scripts.js';
 
 export * from './common.js';
 export { MenuNameSchema } from './session.js';
@@ -80,6 +81,18 @@ export {
     type HardwareCatalogItem,
     type TraderListEntry,
 } from './catalog.js';
+export {
+    ScriptSchema,
+    ScriptTriggerSchema,
+    ScriptStepSchema,
+    ScriptPredicateSchema,
+    ScriptParamSchema,
+    type Script,
+    type ScriptTrigger,
+    type ScriptStep,
+    type ScriptPredicate,
+    type ScriptParam,
+} from './scripts.js';
 export { defineCommand, defineEvent, defineNamedReply, outcomes } from './define.js';
 export * from './refusal.js';
 export type { CommandDef, MessageDef, ReplyEnvelope, EventEnvelope } from './define.js';
@@ -188,6 +201,8 @@ export const Commands = {
     ShipCatalog: catalog.ShipCatalog,
     PlanetCatalog: catalog.PlanetCatalog,
     HardwareCatalog: catalog.HardwareCatalog,
+    ListScripts: scripts.ListScripts,
+    GetScript: scripts.GetScript,
 } as const;
 
 export const Events = {

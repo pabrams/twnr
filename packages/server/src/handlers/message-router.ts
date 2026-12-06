@@ -108,6 +108,7 @@ import {
 } from './clan.js';
 import { serveReleaseBeacon, serveAttackBeacon } from './beacon.js';
 import { serveDensityScan, serveVisualScan } from './long-range-scan.js';
+import { serveListScripts, serveGetScript } from './scripts.js';
 import { PlayerOffline, onlinePlayers } from '../state/players.js';
 import { isInEncounter, leaveEncounter } from '../services/encounter.js';
 import { hasEnemyDronesInSector } from '../db/queries/drones.js';
@@ -220,6 +221,8 @@ const handlers: HandlerMap = {
     TraderList: serveTraderList,
     GalacticNewsRange: serveGalacticNewsRange,
     ReadGalacticNews: serveReadGalacticNews,
+    ListScripts: serveListScripts,
+    GetScript: serveGetScript,
 };
 
 /** Commands that still work while the player is held at a drone encounter. */
@@ -245,6 +248,8 @@ const ENCOUNTER_ALLOWED: ReadonlySet<CommandName> = new Set<CommandName>([
     'HailResolve',
     'VisitedSectors',
     'ClanmateLocations',
+    'ListScripts',
+    'GetScript',
 ]);
 
 /** Dispatches one client command, sends its reply, and returns the outcome recorded in command_log. */

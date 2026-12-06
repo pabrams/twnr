@@ -192,6 +192,7 @@ export function startGame(universeId: number, termDiv: HTMLElement, onDisconnect
         },
         minimap: {},
         stats: {},
+        scripts: { active: null },
         pendingMenuArgs: null,
         connection: {
             disconnected: false,

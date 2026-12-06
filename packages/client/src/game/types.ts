@@ -15,6 +15,7 @@ import type {
 import { Menu } from '@twnr/shared';
 import type { Minimap } from './minimap.js';
 import type { StatsPanel } from './stats-panel.js';
+import type { ScriptsState } from './scripts/engine.js';
 
 export type KeystrokeEvent = {
     key: string;
@@ -170,6 +171,7 @@ export interface GameContext {
     starbase: StarbaseSession;
     minimap: MinimapView;
     stats: StatsView;
+    scripts: ScriptsState;
     pendingMenuArgs: MenuArgs | null;
     connection: ConnectionState;
 }

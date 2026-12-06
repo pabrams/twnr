@@ -234,6 +234,7 @@ const DOMAIN_OUTPUT: Record<string, string> = {
     NOTIFY: '../packages/client/src/game/messages/notifications.preview.ansi',
     TRANSACTION: '../packages/client/src/game/messages/transactions.preview.ansi',
     PANEL: '../packages/client/src/game/messages/panels.preview.ansi',
+    SCRIPT: '../packages/client/src/game/messages/scripts.preview.ansi',
     NEWS: '../packages/client/src/game/messages/news.preview.ansi',
     NEWS_EVENT: '../packages/client/src/game/messages/news.preview.ansi',
     REFUSAL: '../packages/client/src/game/messages/refusals.preview.ansi',

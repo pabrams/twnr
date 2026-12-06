@@ -147,6 +147,7 @@ function createMockCtx(
             hardwareStoreItems: [],
         },
         minimap: {},
+        scripts: { active: null },
         pendingMenuArgs: null,
     };
 }

@@ -43,6 +43,7 @@
     "preview:movement:watch": "tsx watch scripts/preview-messages.ts MOVEMENT",
     "preview:tow:watch": "tsx watch scripts/preview-messages.ts TOW",
     "preview:mail:watch": "tsx watch scripts/preview-messages.ts MAIL",
+    "preview:script:watch": "tsx watch scripts/preview-messages.ts SCRIPT",
     "preview:panel:watch": "tsx watch scripts/preview-messages.ts PANEL",
     "docs": "node scripts/gen-envelope-schemas.mjs && node scripts/generate-docs.mjs"
   },

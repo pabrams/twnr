@@ -6,6 +6,7 @@ import { render } from './renderer.js';
 import { NOTIFY, REFUSAL, labelRefusalDetail } from './messages/index.js';
 import { getMenuHandler } from './routines/index.js';
 import { dispatch, dispatchRefusal } from './handlers/index.js';
+import { scriptsOnEnvelope } from './scripts/engine.js';
 import { drainInputQueue } from './input.js';
 
 /** Panel-only refreshes plus interim mid-move events whose concluding result (MoveResult) is the paint point. */
@@ -72,6 +73,7 @@ export function setupConnection(
         ctx.input.inFlight = false;
         if (isRefusal(msg)) renderRefusal(ctx, msg);
         else dispatch(ctx, msg);
+        scriptsOnEnvelope(ctx, msg);
 
         let resolvedResponse = false;
         if (ctx.input.pendingResponse?.types.has(msg.type)) {

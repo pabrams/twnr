@@ -119,6 +119,13 @@ function computerCommandsWithBack(backLabel: string): MenuCommandEntry[] {
             sortOrder: 93,
         },
         {
+            command: 'scripts',
+            keyPattern: 'x',
+            label: 'Script runner',
+            targetMenu: null,
+            sortOrder: 96,
+        },
+        {
             command: 'selfDestruct',
             keyPattern: 's',
             label: 'Self-destruct',

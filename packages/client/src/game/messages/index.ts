@@ -18,6 +18,7 @@ import { PANEL } from './panels.js';
 import { COMMAND } from './commands.js';
 import { CLAN } from './clan.js';
 import { NEWS, NEWS_EVENT } from './news.js';
+import { SCRIPT } from './scripts.js';
 import { REFUSAL } from './refusals.js';
 import { LABEL, labelRefusalDetail } from './labels.js';
 
@@ -43,6 +44,7 @@ export {
     CLAN,
     NEWS,
     NEWS_EVENT,
+    SCRIPT,
     REFUSAL,
     LABEL,
     labelRefusalDetail,
@@ -72,6 +74,7 @@ function buildAndRegister() {
         CLAN,
         NEWS,
         NEWS_EVENT,
+        SCRIPT,
         REFUSAL,
         LABEL,
     };

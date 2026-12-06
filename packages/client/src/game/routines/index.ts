@@ -19,3 +19,4 @@ import './clan-routines.js';
 import './drone-encounter-routines.js';
 import './planet-earth-routines.js';
 import './hardware-routines.js';
+import './script-routines.js';

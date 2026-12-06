@@ -1,0 +1,35 @@
+{
+    "name": "targeted-attack",
+    "description": "Waits for a named player to warp into your sector, then attacks them",
+    "params": [
+        { "name": "target", "type": "string", "prompt": "Target player name" },
+        { "name": "drones", "type": "number", "prompt": "Drones per attack wave" },
+        { "name": "times", "type": "number", "prompt": "Number of attack waves" }
+    ],
+    "triggers": [
+        {
+            "on": "playerMoved",
+            "when": [
+                { "field": "playerName", "eq": "{target}" },
+                { "field": "direction", "eq": "in" }
+            ],
+            "capture": { "targetId": "playerId" },
+            "do": [
+                { "print": "{target} entered the sector — engaging." },
+                { "send": "powerUpWeapons", "args": { "targetPlayerId": "{targetId}" } },
+                { "waitFor": "powerUpWeaponsResult", "timeoutMs": 5000 },
+                {
+                    "repeat": "{times}",
+                    "do": [
+                        {
+                            "send": "attackShip",
+                            "args": { "targetPlayerId": "{targetId}", "drones": "{drones}" }
+                        },
+                        { "waitFor": "attackShipResult", "timeoutMs": 5000 }
+                    ]
+                },
+                { "stop": true }
+            ]
+        }
+    ]
+}
