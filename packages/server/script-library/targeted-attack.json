@@ -1,6 +1,7 @@
 {
     "name": "targeted-attack",
     "description": "Waits for a named player to warp into your sector, then attacks them",
+    "echoSends": false,
     "params": [
         { "name": "target", "type": "string", "prompt": "Target player name" },
         { "name": "drones", "type": "number", "prompt": "Drones per attack wave" },

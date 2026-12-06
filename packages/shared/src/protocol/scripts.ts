@@ -72,6 +72,8 @@ export type ScriptTrigger = z.infer<typeof ScriptTriggerSchema>;
 export const ScriptSchema = z.object({
     name: z.string(),
     description: z.string().optional(),
+    /** false silences the automatic "-> command (args)" echo; print steps still show. */
+    echoSends: z.boolean().optional(),
     params: z.array(ScriptParamSchema).optional(),
     triggers: z.array(ScriptTriggerSchema).min(1),
 });
