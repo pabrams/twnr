@@ -5,7 +5,7 @@ export const SCRIPT = makeDomain('SCRIPT', {
     stopped: '\r\n[bc]<Script {name}>[/bc] [y]stopped.[/y]',
     finished: '\r\n[bc]<Script {name}>[/bc] [bg]finished.[/bg]',
     print: '\r\n[bc]<Script {name}>[/bc] [g]{text}[/g]',
-    sending: '\r\n[bc]<Script {name}>[/bc] [y]-> {command}[/y]',
+    sending: '\r\n[bc]<Script {name}>[/bc] [y]-> {command}[/y][g]{args}[/g]',
     timedOut: '\r\n[bc]<Script {name}>[/bc] [br]timed out waiting for {type}.[/br]',
     badCommand: '\r\n[bc]<Script {name}>[/bc] [br]unknown command "{command}".[/br]',
 

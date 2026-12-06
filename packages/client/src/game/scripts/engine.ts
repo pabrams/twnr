@@ -154,7 +154,13 @@ async function runSteps(ctx: ScriptsCtx, active: ActiveScript, steps: ScriptStep
             for (const [key, value] of Object.entries(step.args ?? {})) {
                 args[key] = subst(value, active.vars);
             }
-            say(ctx, SCRIPT.sending, { command: step.send });
+            const argText = Object.entries(args)
+                .map(([key, value]) => `${key}: ${String(value)}`)
+                .join(', ');
+            say(ctx, SCRIPT.sending, {
+                command: step.send,
+                args: argText === '' ? '' : ` (${argText})`,
+            });
             ctx.io.sendMsg({ type: step.send, ...args } as ClientEnvelope);
         } else if ('waitFor' in step) {
             const msg = await new Promise<ServerEnvelope | null>((resolve) => {

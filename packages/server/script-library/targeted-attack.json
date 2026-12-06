@@ -21,6 +21,7 @@
                 {
                     "repeat": "{times}",
                     "do": [
+                        { "print": "Attacking {target} with {drones} drones ..." },
                         {
                             "send": "attackShip",
                             "args": { "targetPlayerId": "{targetId}", "drones": "{drones}" }
