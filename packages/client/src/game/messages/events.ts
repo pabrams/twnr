@@ -33,7 +33,7 @@ export const EVENT = makeDomain('EVENT', {
     retreated: '\r\n[by]Retreated to sector[/by] [bc]{sector}[/bc]',
 
     alertIntrusion:
-        'Deployedd drones in sector [bc]{sector}[/bc] report [bm]{intruder}[/bm] warped into the sector.',
+        'Deployed drones in sector [bc]{sector}[/bc] report [bm]{intruder}[/bm] warped into the sector.',
     alertAttacked:
         '[bm]{intruder}[/bm] destroyed [by]{lost}[/by] of your drones in sector [bc]{sector}[/bc]!',
     alertDestroyed:
