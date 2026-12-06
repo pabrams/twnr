@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 
 const clientSchema = JSON.parse(readFileSync('docs/client-envelopes.schema.json', 'utf8'));
@@ -62,6 +62,54 @@ function parseHandlerFunctions(importMap) {
 
 const importMap = parseRouterImports(routerSrc);
 const fnInfo = parseHandlerFunctions(importMap);
+
+const CLIENT_GAME_DIR = 'packages/client/src/game';
+
+// Wire name -> { fn, file } from the client dispatch HandlerMap (push-rendered messages).
+function parseClientRegistry() {
+    const src = readFileSync(join(CLIENT_GAME_DIR, 'handlers/index.ts'), 'utf8');
+    const moduleFiles = {};
+    for (const m of src.matchAll(/import \* as (\w+) from '\.\/([^']+)\.js'/g)) {
+        moduleFiles[m[1]] = `${m[2]}.ts`;
+    }
+    const start = src.indexOf('const handlers');
+    const end = src.indexOf('const refusalHandlers');
+    const block = src.slice(start, end === -1 ? src.length : end);
+    const map = {};
+    for (const m of block.matchAll(/\[(Commands|Events)\.(\w+)(\.reply)?\.name\]:\s*(?:(\w+)\.(\w+)|\()/g)) {
+        const def = (m[1] === 'Commands' ? Commands : Events)[m[2]];
+        const wire = m[1] === 'Commands' ? def?.reply?.name : def?.name;
+        if (!wire) continue;
+        map[wire] = m[4]
+            ? { fn: `${m[4]}.${m[5]}`, file: `handlers/${moduleFiles[m[4]] ?? 'index.ts'}` }
+            : { fn: 'inline', file: 'handlers/index.ts' };
+    }
+    return map;
+}
+
+// Reply wire name -> client files that fetch it with request() (routine-owned replies).
+function parseRequestConsumers() {
+    const consumers = {};
+    for (const entry of readdirSync(CLIENT_GAME_DIR, { recursive: true })) {
+        const file = String(entry);
+        if (!file.endsWith('.ts')) continue;
+        const src = readFileSync(join(CLIENT_GAME_DIR, file), 'utf8');
+        for (const m of src.matchAll(/\brequest\(\s*\w+,\s*Commands\.(\w+)/g)) {
+            const wire = Commands[m[1]]?.reply?.name;
+            if (wire) (consumers[wire] ??= new Set()).add(file);
+        }
+        for (const m of src.matchAll(/\bawaitResponse\(\s*\w+,\s*\[([^\]]+)\]/g)) {
+            for (const r of m[1].matchAll(/Commands\.(\w+)\.reply\.name/g)) {
+                const wire = Commands[r[1]]?.reply?.name;
+                if (wire) (consumers[wire] ??= new Set()).add(file);
+            }
+        }
+    }
+    return consumers;
+}
+
+const clientRegistry = parseClientRegistry();
+const requestConsumers = parseRequestConsumers();
 
 function resolveEventKeys(fnName, visited = new Set()) {
     const info = fnInfo[fnName];
@@ -218,6 +266,14 @@ function renderMessageCard(name, def, isClient) {
             const file = d.file || 'message-router.ts';
             handlerHtml = `\n<div class="handler">Handler: <code>${label}</code> <span class="handler-file">${file}</span></div>`;
         }
+    } else {
+        const ch = clientRegistry[wireType];
+        const reqs = requestConsumers[wireType];
+        const parts = [];
+        if (ch) parts.push(`Client handler: <code>${ch.fn}</code> <span class="handler-file">${ch.file}</span>`);
+        if (reqs) parts.push(`Requested by <span class="handler-file">${[...reqs].sort().join(', ')}</span>`);
+        if (parts.length === 0) parts.push('Client handler: <span class="dim">none</span>');
+        handlerHtml = `\n<div class="handler">${parts.join(' &middot; ')}</div>`;
     }
     return `<section class="message" id="${name}">
 <h3><a href="#${name}">${name}</a> <code class="wire-type">"${wireType}"</code></h3>${handlerHtml}
