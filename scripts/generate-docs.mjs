@@ -157,14 +157,34 @@ ${items}
       </li>`;
 }
 
-function renderMessageCard(name, def, isClient) {
-    const wireType = getWireType(def) ?? '?';
+function flattenVariants(def) {
+    const members = def.oneOf ?? def.anyOf;
+    if (!members) return [def];
+    return members.flatMap(flattenVariants);
+}
+
+function renderProps(def) {
     const required = new Set(def.required ?? []);
-    const props = Object.entries(def.properties ?? {})
+    return Object.entries(def.properties ?? {})
         .map(([key, prop]) => {
             const opt = required.has(key) ? '' : '?';
             return `  <span class="key">${key}${opt}</span>: <span class="type">${renderType(prop)}</span>`;
         }).join('\n');
+}
+
+function renderBody(def) {
+    const variants = flattenVariants(def);
+    if (variants.length === 1) return `<pre>{\n${renderProps(def)}\n}</pre>`;
+    return variants.map((v) => {
+        const outcome = v.properties?.outcome;
+        const label = outcome?.const ?? outcome?.enum?.join(' | ');
+        const heading = label ? `<div class="variant-label">outcome: <code>${label}</code></div>` : '';
+        return `${heading}<pre>{\n${renderProps(v)}\n}</pre>`;
+    }).join('\n');
+}
+
+function renderMessageCard(name, def, isClient) {
+    const wireType = getWireType(def) ?? '?';
     let handlerHtml = '';
     if (isClient) {
         const d = dispatch[wireType];
@@ -176,9 +196,7 @@ function renderMessageCard(name, def, isClient) {
     }
     return `<section class="message" id="${name}">
 <h3><a href="#${name}">${name}</a> <code class="wire-type">"${wireType}"</code></h3>${handlerHtml}
-<pre>{
-${props}
-}</pre>
+${renderBody(def)}
 </section>`;
 }
 
@@ -290,6 +308,8 @@ const html = `<!DOCTYPE html>
   .handler code { color: var(--fn); font-size: 0.78rem; }
   .handler-file { color: #6a7a8a; font-size: 0.72rem; }
   .message { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 0.9rem 1.1rem; margin-bottom: 0.75rem; }
+  .variant-label { color: var(--fg-dim); font-size: 0.75rem; margin: 0.6rem 0 0.1rem; }
+  .variant-label code { color: var(--wire); }
   pre { font-size: 0.8rem; line-height: 1.75; white-space: pre-wrap; }
   .key { color: var(--key); }
   .type { color: var(--type); }
