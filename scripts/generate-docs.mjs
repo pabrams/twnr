@@ -178,9 +178,34 @@ function renderBody(def) {
     return variants.map((v) => {
         const outcome = v.properties?.outcome;
         const label = outcome?.const ?? outcome?.enum?.join(' | ');
+        if (label === 'refused') {
+            return `<div class="variant-label">outcome: <code>refused</code> &mdash; see <a href="#Refusal" class="response-link">Refusal</a></div>`;
+        }
         const heading = label ? `<div class="variant-label">outcome: <code>${label}</code></div>` : '';
         return `${heading}<pre>{\n${renderProps(v)}\n}</pre>`;
     }).join('\n');
+}
+
+// All command replies share one refusal shape; document it once instead of on every card.
+function findRefusalVariant(messages) {
+    for (const [, def] of messages) {
+        for (const v of flattenVariants(def)) {
+            if (v.properties?.outcome?.const === 'refused') return v;
+        }
+    }
+    return null;
+}
+
+function renderRefusalCard(variant) {
+    if (!variant) return '';
+    const shape = { ...variant, properties: { ...variant.properties, type: { type: 'string' } } };
+    return `<section class="message" id="Refusal">
+<h3><a href="#Refusal">Refusal</a> <code class="wire-type">outcome: "refused"</code></h3>
+<div class="handler">Shared by every command reply; <code>type</code> echoes the reply's own wire name. The client owns the display wording per <code>reason</code>.</div>
+<pre>{
+${renderProps(shape)}
+}</pre>
+</section>`;
 }
 
 function renderMessageCard(name, def, isClient) {
@@ -200,11 +225,11 @@ ${renderBody(def)}
 </section>`;
 }
 
-function renderMainSection(title, id, messages, isClient) {
+function renderMainSection(title, id, messages, isClient, preamble = '') {
     const cards = messages.map(([name, def]) => renderMessageCard(name, def, isClient)).join('\n');
     return `<section class="group" id="${id}-section">
   <h2>${title}</h2>
-  ${cards}
+  ${preamble}${cards}
 </section>`;
 }
 
@@ -227,7 +252,7 @@ function renderMappingTable() {
 
     return `<section class="group" id="mapping-section">
   <h2>Message Flow</h2>
-  <p class="table-subtitle">Client command &rarr; handler &rarr; reply (every reply also has a <code>refused</code> outcome) and the events the handler may push to any player</p>
+  <p class="table-subtitle">Client command &rarr; handler &rarr; reply (every reply also has a <a href="#Refusal" class="response-link">refused</a> outcome) and the events the handler may push to any player</p>
   <div class="table-wrap">
     <table>
       <thead>
@@ -349,7 +374,7 @@ ${renderSidebarTree('Server &rarr; Client', 'nav-server', serverMessages)}
   <p class="subtitle">WebSocket message types &mdash; generated from TypeScript source</p>
   ${renderMappingTable()}
   ${renderMainSection('Client &rarr; Server', 'client', clientMessages, true)}
-  ${renderMainSection('Server &rarr; Client', 'server', serverMessages, false)}
+  ${renderMainSection('Server &rarr; Client', 'server', serverMessages, false, renderRefusalCard(findRefusalVariant(serverMessages)))}
 </main>
 
 <script>
