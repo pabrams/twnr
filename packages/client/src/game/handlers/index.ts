@@ -18,9 +18,8 @@ import * as hardwareStore from './hardware-store.js';
 import * as combat from './combat.js';
 import * as planet from './planet.js';
 import * as shipExchange from './ship-exchange.js';
-import * as mines from './mines.js';
+import * as sectorDefenses from './sector-defenses.js';
 import * as clan from './clan.js';
-import * as drones from './drones.js';
 import * as longRangeScan from './long-range-scan.js';
 import * as tow from './tow.js';
 import * as mail from './mail.js';
@@ -78,18 +77,14 @@ const handlers: HandlerMap = {
     [Commands.BuyHolds.reply.name]: hardwareStore.buyHolds,
     [Commands.BuyHardware.reply.name]: hardwareStore.buyHardware,
     [Commands.HardwareStoreInfo.reply.name]: hardwareStore.hardwareStoreInfo,
-    [Commands.ListDeployedDrones.reply.name]: drones.listDeployedDrones,
 
-    [Commands.DeployDrones.reply.name]: combat.deployDrones,
     [Commands.AttackSectorDrones.reply.name]: combat.attackSectorDrones,
     [Commands.RetreatFromDrones.reply.name]: combat.retreatFromDrones,
     [Commands.Surrender.reply.name]: combat.surrender,
     [Commands.SelfDestruct.reply.name]: combat.selfDestruct,
-    [Events.SectorDronesReported.name]: combat.sectorDronesReported,
     [Events.ShipAttacked.name]: combat.shipAttacked,
     [Events.WeaponsPoweringUp.name]: combat.weaponsPoweringUp,
     [Events.DroneWaveLaunched.name]: combat.droneWaveLaunched,
-    [Events.SectorDefensesChanged.name]: combat.sectorDefensesChanged,
 
     [Commands.TakeColonists.reply.name]: planet.takeColonists,
     [Commands.LeaveColonists.reply.name]: planet.leaveColonists,
@@ -107,14 +102,18 @@ const handlers: HandlerMap = {
     [Commands.BuyShipTradein.reply.name]: shipExchange.buyShipTradein,
     [Commands.BuyShipNew.reply.name]: shipExchange.buyShipNew,
 
-    [Commands.DeployMine.reply.name]: mines.deployMine,
-    [Commands.ListDeployedMines.reply.name]: mines.listDeployedMines,
-    [Commands.TrackSeekerMines.reply.name]: mines.trackSeekerMines,
-    [Commands.MineDisruptor.reply.name]: mines.mineDisruptor,
-    [Events.ProximityMineHit.name]: mines.proximityMineHit,
-    [Events.SeekerMineAttached.name]: mines.seekerMineAttached,
-    [Events.SeekerMinePickedUp.name]: mines.seekerMinePickedUp,
-    [Events.SectorMinesReported.name]: mines.sectorMinesReported,
+    [Commands.DeployDrones.reply.name]: sectorDefenses.deployDrones,
+    [Commands.ListDeployedDrones.reply.name]: sectorDefenses.listDeployedDrones,
+    [Commands.DeployMine.reply.name]: sectorDefenses.deployMine,
+    [Commands.ListDeployedMines.reply.name]: sectorDefenses.listDeployedMines,
+    [Commands.TrackSeekerMines.reply.name]: sectorDefenses.trackSeekerMines,
+    [Commands.MineDisruptor.reply.name]: sectorDefenses.mineDisruptor,
+    [Events.ProximityMineHit.name]: sectorDefenses.proximityMineHit,
+    [Events.SeekerMineAttached.name]: sectorDefenses.seekerMineAttached,
+    [Events.SeekerMinePickedUp.name]: sectorDefenses.seekerMinePickedUp,
+    [Events.SectorDronesReported.name]: sectorDefenses.sectorDronesReported,
+    [Events.SectorMinesReported.name]: sectorDefenses.sectorMinesReported,
+    [Events.SectorDefensesChanged.name]: sectorDefenses.sectorDefensesChanged,
 
     [Events.MailReceived.name]: mail.mailReceived,
     [Events.ClanMemoReceived.name]: mail.clanMemoReceived,

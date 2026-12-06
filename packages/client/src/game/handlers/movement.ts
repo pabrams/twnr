@@ -1,13 +1,13 @@
-import { Menu, Commands, command } from '@twnr/shared';
-import type { TowedAlong, EncounterArrivalData } from '@twnr/shared';
+import { Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import { NOTIFY, EVENT, COMPUTER } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
-import { showDroneEncounter, type DisplayCombatCtx } from '../display-combat.js';
+import { type DisplayCombatCtx } from '../display-combat.js';
 import type { ReplyHandler, RefusalHandler } from './index.js';
-import { refreshMinimap, type RefreshMinimapCtx } from './utils.js';
+import { showEncounterArrival } from './combat.js';
+import { refreshMinimap, renderTowedAlong, type RefreshMinimapCtx } from './utils.js';
 
 type MovementContext = Pick<
     GameContext,
@@ -17,40 +17,6 @@ type MovementContext = Pick<
     DisplayPortCtx &
     DisplayCombatCtx &
     RefreshMinimapCtx;
-
-function renderTowedAlong(ctx: EncounterArrivalCtx, towed: TowedAlong | undefined): void {
-    if (!towed) return;
-    const tpl = towed.kind === 'manned' ? EVENT.towedAlongManned : EVENT.towedAlongUnmanned;
-    ctx.io.term.writeln(render(tpl, { name: towed.name }));
-}
-
-type EncounterArrivalCtx = Pick<
-    GameContext,
-    'autopilot' | 'encounter' | 'io' | 'minimap' | 'world'
-> &
-    DisplayCtx &
-    DisplayCombatCtx &
-    RefreshMinimapCtx;
-
-/** Renders arrival in a hostile-drone sector: sector display, then the encounter menu. */
-export function showEncounterArrival(
-    ctx: EncounterArrivalCtx,
-    msg: EncounterArrivalData & { towedAlong?: TowedAlong; freedFromTow?: true },
-): void {
-    ctx.world.mode = Menu.DroneEncounter;
-    ctx.world.sectorPlayers = msg.players;
-    ctx.encounter.ownerName = msg.ownerName;
-    showSectorDisplay(ctx, msg);
-    renderTowedAlong(ctx, msg.towedAlong);
-    if (msg.freedFromTow) ctx.io.term.writeln(render(EVENT.towFreedFromTow));
-    refreshMinimap(ctx);
-    if (ctx.autopilot.path.length > 0) {
-        ctx.autopilot.paused = true;
-        ctx.io.term.writeln(render(EVENT.autopilotDisengaged));
-    }
-    showDroneEncounter(ctx, msg.sectorDrones?.quantity ?? 0, msg.shipDrones);
-    openEncounterMenu(ctx);
-}
 
 export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
     switch (msg.outcome) {
@@ -108,20 +74,6 @@ export const moveRefused: RefusalHandler<'Move', MovementContext> = (ctx) => {
         ctx.io.term.writeln(render(EVENT.autopilotCancelled));
     }
 };
-
-function openEncounterMenu(ctx: EncounterArrivalCtx): void {
-    const menu = ctx.catalogs.menus.get(Menu.DroneEncounter);
-    if (!menu) return;
-    const buttons = menu.commands
-        .filter((c) => c.keyPattern.length === 1)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((c) => ({ label: c.label, key: c.keyPattern }));
-    if (buttons.length === 0) return;
-    ctx.minimap.handle?.openMenu({
-        title: 'Drone encounter',
-        buttons,
-    });
-}
 
 export const hyperspaceJump: ReplyHandler<'HyperspaceJump', MovementContext> = (ctx, msg) => {
     if (msg.outcome === 'destroyed') {

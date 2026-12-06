@@ -7,7 +7,7 @@ import { registerRoutine } from './types.js';
 import { askChar, askConfirm, askLineWithShortcuts, askNumber } from './prompts.js';
 import { request } from './io.js';
 import { fmt } from '../handlers/utils.js';
-import { showEncounterArrival } from '../handlers/movement.js';
+import { showEncounterArrival } from '../handlers/combat.js';
 
 type Product3 = 'fuel' | 'organics' | 'equipment';
 const PRODUCT_BY_DIGIT: Record<string, Product3> = {

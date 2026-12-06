@@ -1,4 +1,5 @@
 import { Commands, command } from '@twnr/shared';
+import type { TowedAlong } from '@twnr/shared';
 import { render } from '../renderer.js';
 import { EVENT } from '../messages/index.js';
 import type { GameContext } from '../types.js';
@@ -48,6 +49,15 @@ export function renderAttributeChange(
             }),
         );
     }
+}
+
+export function renderTowedAlong(
+    ctx: Pick<GameContext, 'io'>,
+    towed: TowedAlong | undefined,
+): void {
+    if (!towed) return;
+    const tpl = towed.kind === 'manned' ? EVENT.towedAlongManned : EVENT.towedAlongUnmanned;
+    ctx.io.term.writeln(render(tpl, { name: towed.name }));
 }
 
 export function refreshMinimap(ctx: RefreshMinimapCtx): void {

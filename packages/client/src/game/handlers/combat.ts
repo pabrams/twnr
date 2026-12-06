@@ -1,11 +1,16 @@
 import { Menu, Commands, command } from '@twnr/shared';
+import type { TowedAlong, EncounterArrivalData } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import { COMBAT, EVENT, NOTIFY } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { showDroneEncounter, type DisplayCombatCtx } from '../display-combat.js';
-import { showEncounterArrival } from './movement.js';
-import { refreshMinimap, renderAttributeChange, type RefreshMinimapCtx } from './utils.js';
+import {
+    refreshMinimap,
+    renderAttributeChange,
+    renderTowedAlong,
+    type RefreshMinimapCtx,
+} from './utils.js';
 import type { ReplyHandler, EventHandler } from './index.js';
 
 type CombatContext = Pick<
@@ -16,7 +21,15 @@ type CombatContext = Pick<
     DisplayCombatCtx &
     RefreshMinimapCtx;
 
-function reopenEncounterMenu(ctx: CombatContext): void {
+type EncounterArrivalCtx = Pick<
+    GameContext,
+    'autopilot' | 'encounter' | 'io' | 'minimap' | 'world'
+> &
+    DisplayCtx &
+    DisplayCombatCtx &
+    RefreshMinimapCtx;
+
+function openEncounterMenu(ctx: EncounterArrivalCtx): void {
     const menu = ctx.catalogs.menus.get(Menu.DroneEncounter);
     if (!menu) return;
     const buttons = menu.commands
@@ -27,19 +40,25 @@ function reopenEncounterMenu(ctx: CombatContext): void {
     ctx.minimap.handle?.openMenu({ title: 'Drone encounter', buttons });
 }
 
-export const deployDrones: ReplyHandler<'DeployDrones', CombatContext> = (ctx, msg) => {
-    if (msg.outcome === 'noShip') {
-        ctx.io.term.writeln(render(EVENT.noShip));
-        return;
-    }
-    ctx.io.term.writeln(
-        render(EVENT.deployDronesResult, {
-            sector: msg.sectorDrones,
-            ship: msg.shipDrones,
-        }),
-    );
+/** Renders arrival in a hostile-drone sector: sector display, then the encounter menu. */
+export function showEncounterArrival(
+    ctx: EncounterArrivalCtx,
+    msg: EncounterArrivalData & { towedAlong?: TowedAlong; freedFromTow?: true },
+): void {
+    ctx.world.mode = Menu.DroneEncounter;
+    ctx.world.sectorPlayers = msg.players;
+    ctx.encounter.ownerName = msg.ownerName;
+    showSectorDisplay(ctx, msg);
+    renderTowedAlong(ctx, msg.towedAlong);
+    if (msg.freedFromTow) ctx.io.term.writeln(render(EVENT.towFreedFromTow));
     refreshMinimap(ctx);
-};
+    if (ctx.autopilot.path.length > 0) {
+        ctx.autopilot.paused = true;
+        ctx.io.term.writeln(render(EVENT.autopilotDisengaged));
+    }
+    showDroneEncounter(ctx, msg.sectorDrones?.quantity ?? 0, msg.shipDrones);
+    openEncounterMenu(ctx);
+}
 
 export const attackSectorDrones: ReplyHandler<'AttackSectorDrones', CombatContext> = (ctx, msg) => {
     if (msg.outcome === 'noShip') {
@@ -77,7 +96,7 @@ export const attackSectorDrones: ReplyHandler<'AttackSectorDrones', CombatContex
         }
     } else {
         showDroneEncounter(ctx, msg.sectorDronesRemaining, msg.shipDrones);
-        reopenEncounterMenu(ctx);
+        openEncounterMenu(ctx);
     }
 };
 
@@ -132,28 +151,6 @@ export const droneWaveLaunched: EventHandler<'DroneWaveLaunched', CombatContext>
     );
 };
 
-const DEFENSE_CHANGE_NOTICES = {
-    drones: {
-        deployed: NOTIFY.dronesDeployed,
-        collectedSome: NOTIFY.dronesCollectedSome,
-        collectedAll: NOTIFY.dronesCollectedAll,
-    },
-    mines: {
-        deployed: NOTIFY.minesDeployed,
-        collectedSome: NOTIFY.minesCollectedSome,
-        collectedAll: NOTIFY.minesCollectedAll,
-    },
-} as const;
-
-export const sectorDefensesChanged: EventHandler<'SectorDefensesChanged', CombatContext> = (
-    ctx,
-    msg,
-) => {
-    ctx.io.term.writeln(
-        render(DEFENSE_CHANGE_NOTICES[msg.subject][msg.change], { name: msg.playerName }),
-    );
-};
-
 export const shipAttacked: EventHandler<'ShipAttacked', CombatContext> = (ctx, msg) => {
     const attacker = msg.attackerName;
     const shields = msg.defenderShieldsLost;
@@ -169,32 +166,4 @@ export const shipAttacked: EventHandler<'ShipAttacked', CombatContext> = (ctx, m
         ctx.io.term.writeln(render(EVENT.alertShipDronesLost, { attacker, drones }));
     }
     renderAttributeChange(ctx, msg.expDelta ?? 0, msg.repDelta ?? 0, 'losing your ship');
-};
-
-export const sectorDronesReported: EventHandler<'SectorDronesReported', CombatContext> = (
-    ctx,
-    msg,
-) => {
-    ctx.io.term.writeln('');
-    const tpl =
-        msg.event === 'intrusion'
-            ? EVENT.alertIntrusion
-            : msg.event === 'attacked'
-              ? EVENT.alertAttacked
-              : msg.event === 'destroyed'
-                ? EVENT.alertDestroyed
-                : msg.event === 'retreated'
-                  ? EVENT.alertRetreated
-                  : null;
-    if (tpl) {
-        const vars: Record<string, unknown> = {
-            intruder: msg.intruderName,
-            sector: msg.sector,
-        };
-        if (msg.event === 'attacked') {
-            vars.lost = msg.dronesLost;
-            vars.remaining = msg.dronesRemaining;
-        }
-        ctx.io.term.writeln(render(tpl, vars));
-    }
 };
