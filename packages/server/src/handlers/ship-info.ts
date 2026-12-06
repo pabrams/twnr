@@ -22,7 +22,7 @@ import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { cargoUsed } from './cargo-utils.js';
 import { formatOwner, ownershipFrom } from '../services/owner-format.js';
-import { type CommandResult, commandRefusal } from './command.js';
+import { type CommandResult, commandRefusal, type HandlerSlice } from './command.js';
 
 export async function serveShipInfo(playerId: number): Promise<CommandResult<'ShipInfo'>> {
     const row = await getShipInfo(playerId);
@@ -289,3 +289,11 @@ function bfsHops(warps: Record<number, number[]>, from: number, to: number): num
     }
     return null;
 }
+
+export const shipInfoHandlers = {
+    ShipInfo: serveShipInfo,
+    ListOwnedShips: serveListOwnedShips,
+    ShipDetail: serveShipDetail,
+    TransportToShip: serveTransportToShip,
+    ChangeShipOwnership: serveChangeShipOwnership,
+} satisfies HandlerSlice;

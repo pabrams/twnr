@@ -24,6 +24,9 @@ export type Handler<K extends CommandName> = (
     request: CommandRequest<K>,
 ) => Promise<CommandResult<K>> | CommandResult<K>;
 
+/** One handler file's contribution to the router's command map. */
+export type HandlerSlice = { [K in CommandName]?: Handler<K> };
+
 /** The server understood the command but the game state does not allow it. */
 export function commandRefusal(reason: RefusalReason, detail?: RefusalDetail): Refusal {
     return detail === undefined

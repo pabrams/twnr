@@ -1,7 +1,7 @@
 import { requireOnlinePlayer } from '../state/players.js';
 import { getVisitedSectors } from '../services/sector-lookup.js';
 import { countSectorsInUniverse } from '../db/queries/sector.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 export async function serveVisitedSectors(
     playerId: number,
@@ -11,3 +11,7 @@ export async function serveVisitedSectors(
     const totalSectors = await countSectorsInUniverse(player.universeId);
     return { outcome: 'ok', sectors, totalSectors };
 }
+
+export const visitedHandlers = {
+    VisitedSectors: serveVisitedSectors,
+} satisfies HandlerSlice;

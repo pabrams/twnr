@@ -35,7 +35,13 @@ import { destroyOwnShip } from '../services/ship-destruction.js';
 import { broadcastToSectorObservers } from '../services/sector-activity.js';
 import { sendStatsSnapshot } from '../services/stats-snapshot.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 async function findAttackerRefusal(playerId: number): Promise<Refusal | null> {
     const player = requireOnlinePlayer(playerId);
@@ -335,3 +341,10 @@ export async function serveSelfDestruct(playerId: number): Promise<CommandResult
         repDelta: deltas.reputationDelta,
     };
 }
+
+export const combatHandlers = {
+    AttackTargets: serveAttackTargets,
+    PowerUpWeapons: servePowerUpWeapons,
+    AttackShip: serveAttackShip,
+    SelfDestruct: serveSelfDestruct,
+} satisfies HandlerSlice;

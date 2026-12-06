@@ -1,114 +1,33 @@
 import { Commands, commandNameByType, type ClientEnvelope, type CommandName } from '@twnr/shared';
 import { sendEnvelope } from '../state/messaging.js';
-import { serveTowSpacecraft, serveTowAttach } from './tow.js';
-import { serveReadMail, serveDeleteAllMail } from './mail.js';
-import { serveHailResolve, serveHailSend } from './hail.js';
-import { serveGalacticNewsRange, serveReadGalacticNews } from './galactic-news.js';
-import { serveVisitedSectors } from './visited.js';
-import { servePlayersOnline, serveTraderList } from './players.js';
-import { serveShipCatalog, servePlanetCatalog, serveHardwareCatalog } from './catalog.js';
-import {
-    serveMove,
-    serveMoveToPrevious,
-    serveSectorDisplay,
-    serveWarpsOut,
-    serveShortestPath,
-    serveSetJumpPreference,
-} from './movement.js';
-import {
-    servePortInfo,
-    serveDock,
-    serveUndock,
-    servePortTransaction,
-    serveDockStarbase,
-    serveLeaveStarbase,
-    serveRemoveLimpet,
-} from './port.js';
-import { serveConstructPortInfo, serveBuildPort, serveUpgradePort } from './port-construction.js';
-import {
-    serveHaggleOpen,
-    serveHaggleCounter,
-    serveHaggleAccept,
-    serveHaggleQuit,
-} from './port-haggle.js';
-import {
-    serveBaseInfo,
-    serveBuildBase,
-    serveExitBase,
-    serveTreasuryInfo,
-    serveTreasuryTransfer,
-    serveBwarpInfo,
-    serveBwarpInstall,
-    serveBwarpUpgrade,
-    serveBwarpBeam,
-} from './base.js';
-import {
-    serveShipInfo,
-    serveListOwnedShips,
-    serveTransportToShip,
-    serveChangeShipOwnership,
-    serveShipDetail,
-} from './ship-info.js';
-import { serveStarbaseInfo } from './starbase-info.js';
-import { serveBuyDrones, serveBuyShields, serveBuyHolds } from './ship-upgrades.js';
-import { serveBuyShipTradein, serveBuyShipNew } from './ship-exchange.js';
-import { serveJettison } from './ship-cargo.js';
-import {
-    serveAttackTargets,
-    servePowerUpWeapons,
-    serveAttackShip,
-    serveSelfDestruct,
-} from './combat.js';
-import {
-    serveSectorPlanets,
-    serveLandOnPlanet,
-    servePlanetDisplay,
-    serveLeavePlanet,
-    serveDestroyPlanet,
-    serveUseTerraformDevice,
-    serveSetTerraformedPlanet,
-    serveTerraformInfo,
-    serveTakeColonists,
-    serveLeaveColonists,
-    serveTakeCommodity,
-    serveLeaveCommodity,
-    serveChangePopulation,
-    serveListPlanets,
-    serveClaimPlanet,
-} from './planet.js';
-import {
-    serveDeployDronesInfo,
-    serveDeployDrones,
-    serveAttackSectorDrones,
-    serveRetreatFromDrones,
-    serveSurrender,
-    serveListDeployedDrones,
-} from './sector-drones.js';
-import { serveHyperspaceJump } from './hyperwarp.js';
-import { serveBuyHardware, serveHardwareStoreInfo } from './hardware-store.js';
-import { serveNeighborhood } from './neighborhood.js';
-import {
-    serveDeployMine,
-    serveDeployMineInfo,
-    serveListDeployedMines,
-    serveTrackSeekerMines,
-    serveMineDisruptor,
-} from './mines.js';
-import {
-    serveClanCreate,
-    serveClanJoin,
-    serveClanLeave,
-    serveClanList,
-    serveClanInfo,
-    serveClanTransfer,
-    serveClanMemo,
-    serveClanSetPassword,
-    serveClanDropMember,
-    serveClanmateLocations,
-} from './clan.js';
-import { serveReleaseBeacon, serveAttackBeacon } from './beacon.js';
-import { serveDensityScan, serveVisualScan } from './long-range-scan.js';
-import { serveListScripts, serveGetScript } from './scripts.js';
+import { movementHandlers } from './movement.js';
+import { playersHandlers } from './players.js';
+import { portHandlers } from './port.js';
+import { shipInfoHandlers } from './ship-info.js';
+import { shipUpgradesHandlers } from './ship-upgrades.js';
+import { shipExchangeHandlers } from './ship-exchange.js';
+import { combatHandlers } from './combat.js';
+import { starbaseInfoHandlers } from './starbase-info.js';
+import { planetHandlers } from './planet.js';
+import { hardwareStoreHandlers } from './hardware-store.js';
+import { shipCargoHandlers } from './ship-cargo.js';
+import { clanHandlers } from './clan.js';
+import { sectorDronesHandlers } from './sector-drones.js';
+import { hyperwarpHandlers } from './hyperwarp.js';
+import { visitedHandlers } from './visited.js';
+import { minesHandlers } from './mines.js';
+import { neighborhoodHandlers } from './neighborhood.js';
+import { beaconHandlers } from './beacon.js';
+import { longRangeScanHandlers } from './long-range-scan.js';
+import { towHandlers } from './tow.js';
+import { mailHandlers } from './mail.js';
+import { hailHandlers } from './hail.js';
+import { portConstructionHandlers } from './port-construction.js';
+import { portHaggleHandlers } from './port-haggle.js';
+import { baseHandlers } from './base.js';
+import { catalogHandlers } from './catalog.js';
+import { galacticNewsHandlers } from './galactic-news.js';
+import { scriptsHandlers } from './scripts.js';
 import { PlayerOffline, onlinePlayers } from '../state/players.js';
 import { isInEncounter, leaveEncounter } from '../services/encounter.js';
 import { hasEnemyDronesInSector } from '../db/queries/drones.js';
@@ -118,111 +37,34 @@ import type { CommandResult, Handler } from './command.js';
 type HandlerMap = { [K in CommandName]: Handler<K> };
 
 const handlers: HandlerMap = {
-    Move: serveMove,
-    MoveToPrevious: serveMoveToPrevious,
-    SectorDisplay: serveSectorDisplay,
-    PlayersOnline: servePlayersOnline,
-    WarpsOut: serveWarpsOut,
-    ShortestPath: serveShortestPath,
-    PortInfo: servePortInfo,
-    ShipInfo: serveShipInfo,
-    PortTransaction: servePortTransaction,
-    BuyDrones: serveBuyDrones,
-    BuyShields: serveBuyShields,
-    BuyHolds: serveBuyHolds,
-    BuyShipTradein: serveBuyShipTradein,
-    AttackTargets: serveAttackTargets,
-    PowerUpWeapons: servePowerUpWeapons,
-    StarbaseInfo: serveStarbaseInfo,
-    TerraformInfo: serveTerraformInfo,
-    HardwareStoreInfo: serveHardwareStoreInfo,
-    AttackShip: serveAttackShip,
-    Dock: serveDock,
-    Undock: serveUndock,
-    Jettison: serveJettison,
-    SectorPlanets: serveSectorPlanets,
-    LandOnPlanet: serveLandOnPlanet,
-    PlanetDisplay: servePlanetDisplay,
-    LeavePlanet: serveLeavePlanet,
-    DestroyPlanet: serveDestroyPlanet,
-    UseTerraformDevice: serveUseTerraformDevice,
-    SetTerraformedPlanet: serveSetTerraformedPlanet,
-    DockStarbase: serveDockStarbase,
-    RemoveLimpet: serveRemoveLimpet,
-    LeaveStarbase: serveLeaveStarbase,
-    BuyHardware: serveBuyHardware,
-    TakeColonists: serveTakeColonists,
-    LeaveColonists: serveLeaveColonists,
-    TakeCommodity: serveTakeCommodity,
-    LeaveCommodity: serveLeaveCommodity,
-    ChangePopulation: serveChangePopulation,
-    ListPlanets: serveListPlanets,
-    ListOwnedShips: serveListOwnedShips,
-    ShipDetail: serveShipDetail,
-    TransportToShip: serveTransportToShip,
-    ClanCreate: serveClanCreate,
-    ClanJoin: serveClanJoin,
-    ClanLeave: serveClanLeave,
-    ClanList: serveClanList,
-    ClanInfo: serveClanInfo,
-    ChangeShipOwnership: serveChangeShipOwnership,
-    ClaimPlanet: serveClaimPlanet,
-    ClanTransfer: serveClanTransfer,
-    ClanMemo: serveClanMemo,
-    ClanSetPassword: serveClanSetPassword,
-    ClanDropMember: serveClanDropMember,
-    ClanmateLocations: serveClanmateLocations,
-    DeployDronesInfo: serveDeployDronesInfo,
-    DeployDrones: serveDeployDrones,
-    AttackSectorDrones: serveAttackSectorDrones,
-    RetreatFromDrones: serveRetreatFromDrones,
-    Surrender: serveSurrender,
-    SelfDestruct: serveSelfDestruct,
-    BuyShipNew: serveBuyShipNew,
-    ListDeployedDrones: serveListDeployedDrones,
-    HyperspaceJump: serveHyperspaceJump,
-    SetJumpPreference: serveSetJumpPreference,
-    VisitedSectors: serveVisitedSectors,
-    DeployMineInfo: serveDeployMineInfo,
-    DeployMine: serveDeployMine,
-    ListDeployedMines: serveListDeployedMines,
-    TrackSeekerMines: serveTrackSeekerMines,
-    MineDisruptor: serveMineDisruptor,
-    Neighborhood: serveNeighborhood,
-    ReleaseBeacon: serveReleaseBeacon,
-    AttackBeacon: serveAttackBeacon,
-    DensityScan: serveDensityScan,
-    VisualScan: serveVisualScan,
-    TowSpacecraft: serveTowSpacecraft,
-    TowAttach: serveTowAttach,
-    ReadMail: serveReadMail,
-    DeleteAllMail: serveDeleteAllMail,
-    HailResolve: serveHailResolve,
-    HailSend: serveHailSend,
-    ConstructPortInfo: serveConstructPortInfo,
-    BuildPort: serveBuildPort,
-    UpgradePort: serveUpgradePort,
-    HaggleOpen: serveHaggleOpen,
-    HaggleCounter: serveHaggleCounter,
-    HaggleAccept: serveHaggleAccept,
-    HaggleQuit: serveHaggleQuit,
-    BaseInfo: serveBaseInfo,
-    BuildBase: serveBuildBase,
-    ExitBase: serveExitBase,
-    TreasuryInfo: serveTreasuryInfo,
-    TreasuryTransfer: serveTreasuryTransfer,
-    BwarpInfo: serveBwarpInfo,
-    BwarpInstall: serveBwarpInstall,
-    BwarpUpgrade: serveBwarpUpgrade,
-    BwarpBeam: serveBwarpBeam,
-    ShipCatalog: serveShipCatalog,
-    PlanetCatalog: servePlanetCatalog,
-    HardwareCatalog: serveHardwareCatalog,
-    TraderList: serveTraderList,
-    GalacticNewsRange: serveGalacticNewsRange,
-    ReadGalacticNews: serveReadGalacticNews,
-    ListScripts: serveListScripts,
-    GetScript: serveGetScript,
+    ...movementHandlers,
+    ...playersHandlers,
+    ...portHandlers,
+    ...shipInfoHandlers,
+    ...shipUpgradesHandlers,
+    ...shipExchangeHandlers,
+    ...combatHandlers,
+    ...starbaseInfoHandlers,
+    ...planetHandlers,
+    ...hardwareStoreHandlers,
+    ...shipCargoHandlers,
+    ...clanHandlers,
+    ...sectorDronesHandlers,
+    ...hyperwarpHandlers,
+    ...visitedHandlers,
+    ...minesHandlers,
+    ...neighborhoodHandlers,
+    ...beaconHandlers,
+    ...longRangeScanHandlers,
+    ...towHandlers,
+    ...mailHandlers,
+    ...hailHandlers,
+    ...portConstructionHandlers,
+    ...portHaggleHandlers,
+    ...baseHandlers,
+    ...catalogHandlers,
+    ...galacticNewsHandlers,
+    ...scriptsHandlers,
 };
 
 /** Commands that still work while the player is held at a drone encounter. */
@@ -242,7 +84,7 @@ const ENCOUNTER_ALLOWED: ReadonlySet<CommandName> = new Set<CommandName>([
     'HardwareCatalog',
     'ReadMail',
     'DeleteAllMail',
-    'GalacticNewsRange',
+    'GetNewsRange',
     'ReadGalacticNews',
     'HailSend',
     'HailResolve',

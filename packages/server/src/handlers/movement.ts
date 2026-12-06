@@ -34,7 +34,7 @@ import {
 } from '../db/queries/tow.js';
 import { combinedTurnsPerWarp } from './tow.js';
 import type { TowedAlong } from '@twnr/shared';
-import { type CommandResult, commandRefusal } from './command.js';
+import { type CommandResult, commandRefusal, type HandlerSlice } from './command.js';
 
 export async function serveMove(
     playerId: number,
@@ -278,3 +278,12 @@ export async function serveSetJumpPreference(
     await setJumpPreference(playerId, data.enabled);
     return { outcome: 'ok', enabled: data.enabled };
 }
+
+export const movementHandlers = {
+    Move: serveMove,
+    MoveToPrevious: serveMoveToPrevious,
+    SectorDisplay: serveSectorDisplay,
+    WarpsOut: serveWarpsOut,
+    ShortestPath: serveShortestPath,
+    SetJumpPreference: serveSetJumpPreference,
+} satisfies HandlerSlice;

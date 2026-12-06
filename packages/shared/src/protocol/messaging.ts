@@ -81,7 +81,7 @@ export const HailSend = defineCommand('hailSend', {
 });
 
 /** `earliestCreatedAt` null when the universe has no galactic news yet. */
-export const GalacticNewsRange = defineCommand('galacticNewsRange', {
+export const GetNewsRange = defineCommand('getNewsRange', {
     request: {},
     reply: outcomes({
         ok: {

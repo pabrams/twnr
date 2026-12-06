@@ -28,7 +28,13 @@ import { cargoUsed, formatCargo } from './cargo-utils.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { experienceDeltas, scalarDelta } from '../game-config.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 type HaggleSession = {
     playerId: number;
@@ -323,3 +329,10 @@ async function settleTrade(
     };
     return mutateAndReply(executeAgreedTrade, closeSessionAndReply);
 }
+
+export const portHaggleHandlers = {
+    HaggleOpen: serveHaggleOpen,
+    HaggleCounter: serveHaggleCounter,
+    HaggleAccept: serveHaggleAccept,
+    HaggleQuit: serveHaggleQuit,
+} satisfies HandlerSlice;

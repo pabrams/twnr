@@ -1,6 +1,6 @@
 import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
 import { listPlayersInUniverse } from '../db/queries/player.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 export function servePlayersOnline(playerId: number): CommandResult<'PlayersOnline'> {
     const callerUniverse = onlinePlayers[playerId]?.universeId;
@@ -27,3 +27,8 @@ export async function serveTraderList(playerId: number): Promise<CommandResult<'
         })),
     };
 }
+
+export const playersHandlers = {
+    PlayersOnline: servePlayersOnline,
+    TraderList: serveTraderList,
+} satisfies HandlerSlice;

@@ -41,7 +41,13 @@ import { arriveInSector } from '../services/arrival.js';
 import { getDeployedDronesByOwnerBySector } from '../db/queries/drones.js';
 import { settleAndGetPlanetBase } from '../services/planet-base-construction.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 function level1Of(reqs: unknown): BaseLevelRequirement | null {
     if (!Array.isArray(reqs) || reqs.length === 0) return null;
@@ -493,3 +499,15 @@ export async function serveBwarpBeam(
     };
     return mutateAndReply(beamShip, announceArrivalAndReply);
 }
+
+export const baseHandlers = {
+    BaseInfo: serveBaseInfo,
+    BuildBase: serveBuildBase,
+    ExitBase: serveExitBase,
+    TreasuryInfo: serveTreasuryInfo,
+    TreasuryTransfer: serveTreasuryTransfer,
+    BwarpInfo: serveBwarpInfo,
+    BwarpInstall: serveBwarpInstall,
+    BwarpUpgrade: serveBwarpUpgrade,
+    BwarpBeam: serveBwarpBeam,
+} satisfies HandlerSlice;

@@ -17,6 +17,7 @@ import {
     type ReplyBody,
     commandRefusal,
     mutateAndReply,
+    type HandlerSlice,
 } from './command.js';
 
 function calculateShipPrice(shipType: {
@@ -202,3 +203,8 @@ async function buyShipTradein(
     };
     return mutateAndReply(tradeInShip, updateSessionAndReply);
 }
+
+export const shipExchangeHandlers = {
+    BuyShipTradein: serveBuyShipTradein,
+    BuyShipNew: serveBuyShipNew,
+} satisfies HandlerSlice;

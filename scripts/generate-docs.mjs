@@ -6,7 +6,6 @@ const clientSchema = JSON.parse(readFileSync('docs/client-envelopes.schema.json'
 const serverSchema = JSON.parse(readFileSync('docs/server-envelopes.schema.json', 'utf8'));
 
 const HANDLERS_DIR = 'packages/server/src/handlers';
-const routerSrc = readFileSync(join(HANDLERS_DIR, 'message-router.ts'), 'utf8');
 const pascal = (wire) => (wire ? wire.charAt(0).toUpperCase() + wire.slice(1) : '?');
 
 // Imports the built shared dist — build @twnr/shared first.
@@ -20,24 +19,36 @@ for (const [key, def] of Object.entries(Commands)) {
     // Shared replies (e.g. haggleResponseResult) keep the first command that names them.
     if (def.reply) serverWireToTypeName[def.reply.name] ??= `CommandReply<'${key}'>`;
 }
-for (const [key, def] of Object.entries(Events)) serverWireToTypeName[def.name] = `EventPayload<'${key}'>`;
+for (const [key, def] of Object.entries(Events))
+    serverWireToTypeName[def.name] = `EventPayload<'${key}'>`;
 
 function unionMembers(schema) {
     return schema.oneOf ?? schema.anyOf ?? [];
 }
 
-function parseRouterImports(src) {
-    const map = {};
-    for (const m of src.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\/([^']+)'/g)) {
-        const file = m[2].replace('.js', '.ts');
-        for (const fn of m[1].split(',').map(s => s.trim()).filter(Boolean)) map[fn] = file;
+// Each handler file contributes a `export const xxxHandlers = { Key: serveFn, ... }` slice.
+function parseHandlerSlices() {
+    const dispatch = {};
+    const files = [];
+    for (const entry of readdirSync(HANDLERS_DIR)) {
+        if (!entry.endsWith('.ts')) continue;
+        const src = readFileSync(join(HANDLERS_DIR, entry), 'utf8');
+        const slice = src.match(
+            /export const \w+Handlers = \{([\s\S]*?)\} satisfies HandlerSlice;/,
+        );
+        if (!slice) continue;
+        files.push(entry);
+        for (const m of slice[1].matchAll(/(\w+):\s*(\w+),/g)) {
+            const def = Commands[m[1]];
+            if (def) dispatch[def.name] = { fn: m[2], file: entry };
+        }
     }
-    return map;
+    return { dispatch, files };
 }
 
 // Per handler function: the events it sends and the serve* helpers it calls.
-function parseHandlerFunctions(importMap) {
-    const handlerFiles = new Set(Object.values(importMap));
+function parseHandlerFunctions(handlerFileList) {
+    const handlerFiles = new Set(handlerFileList);
     handlerFiles.add('message-router.ts');
     const info = {};
     for (const file of handlerFiles) {
@@ -45,7 +56,8 @@ function parseHandlerFunctions(importMap) {
         const fnRegex = /(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\([^)]*\)[^{]*\{/g;
         let match;
         const fnStarts = [];
-        while ((match = fnRegex.exec(src)) !== null) fnStarts.push({ name: match[1], start: match.index });
+        while ((match = fnRegex.exec(src)) !== null)
+            fnStarts.push({ name: match[1], start: match.index });
         for (let i = 0; i < fnStarts.length; i++) {
             const start = fnStarts[i].start;
             const end = i + 1 < fnStarts.length ? fnStarts[i + 1].start : src.length;
@@ -53,15 +65,17 @@ function parseHandlerFunctions(importMap) {
             const eventKeys = new Set();
             for (const m of body.matchAll(/Events\.(\w+)\.name/g)) eventKeys.add(m[1]);
             const calls = new Set();
-            for (const m of body.matchAll(/\b(serve\w+)\s*\(/g)) { if (m[1] !== fnStarts[i].name) calls.add(m[1]); }
+            for (const m of body.matchAll(/\b(serve\w+)\s*\(/g)) {
+                if (m[1] !== fnStarts[i].name) calls.add(m[1]);
+            }
             info[fnStarts[i].name] = { file, eventKeys, calls };
         }
     }
     return info;
 }
 
-const importMap = parseRouterImports(routerSrc);
-const fnInfo = parseHandlerFunctions(importMap);
+const { dispatch, files: handlerFiles } = parseHandlerSlices();
+const fnInfo = parseHandlerFunctions(handlerFiles);
 
 const CLIENT_GAME_DIR = 'packages/client/src/game';
 
@@ -76,7 +90,9 @@ function parseClientRegistry() {
     const end = src.indexOf('const refusalHandlers');
     const block = src.slice(start, end === -1 ? src.length : end);
     const map = {};
-    for (const m of block.matchAll(/\[(Commands|Events)\.(\w+)(\.reply)?\.name\]:\s*(?:(\w+)\.(\w+)|\()/g)) {
+    for (const m of block.matchAll(
+        /\[(Commands|Events)\.(\w+)(\.reply)?\.name\]:\s*(?:(\w+)\.(\w+)|\()/g,
+    )) {
         const def = (m[1] === 'Commands' ? Commands : Events)[m[2]];
         const wire = m[1] === 'Commands' ? def?.reply?.name : def?.name;
         if (!wire) continue;
@@ -122,19 +138,6 @@ function resolveEventKeys(fnName, visited = new Set()) {
     return keys;
 }
 
-// The router is a `const handlers: HandlerMap = { CommandName: serveX, ... }` object map.
-function parseDispatch(src) {
-    const map = {};
-    const handlersBlock = src.slice(src.indexOf('const handlers'));
-    for (const m of handlersBlock.matchAll(/^\s+(\w+):[^\n]*?\b(serve\w+)/gm)) {
-        const def = Commands[m[1]];
-        if (def) map[def.name] = { fn: m[2], file: importMap[m[2]] || 'message-router.ts' };
-    }
-    return map;
-}
-
-const dispatch = parseDispatch(routerSrc);
-
 function buildTableRows() {
     const rows = [];
     for (const [key, def] of Object.entries(Commands)) {
@@ -147,7 +150,13 @@ function buildTableRows() {
         const events = [...(d?.fn ? resolveEventKeys(d.fn) : [])]
             .filter((k) => Events[k])
             .map((k) => ({ wire: Events[k].name, typeName: serverWireToTypeName[Events[k].name] }));
-        rows.push({ clientTypeName: `CommandRequest<'${key}'>`, clientWire: wire, handlerFn, reply, events });
+        rows.push({
+            clientTypeName: `CommandRequest<'${key}'>`,
+            clientWire: wire,
+            handlerFn,
+            reply,
+            events,
+        });
     }
     return rows.sort((a, b) => a.clientWire.localeCompare(b.clientWire));
 }
@@ -171,7 +180,7 @@ function getWireType(def) {
 
 function renderType(prop) {
     if (prop.const) return `"${prop.const}"`;
-    if (prop.enum) return prop.enum.map(v => `"${v}"`).join(' | ');
+    if (prop.enum) return prop.enum.map((v) => `"${v}"`).join(' | ');
     if (prop.type === 'array' && prop.items) return `${renderType(prop.items)}[]`;
     if (prop.type) return prop.type;
     if (prop.anyOf) return prop.anyOf.map(renderType).join(' | ');
@@ -189,10 +198,12 @@ function getMessages(schema, wireToTypeName) {
 }
 
 function renderSidebarTree(label, id, messages) {
-    const items = messages.map(([name, def]) => {
-        const wire = getWireType(def) ?? '?';
-        return `        <li><a href="#${name}" class="nav-link" data-target="${name}"><code>${wire}</code> <span class="nav-name">${name.replace('Message', '')}</span></a></li>`;
-    }).join('\n');
+    const items = messages
+        .map(([name, def]) => {
+            const wire = getWireType(def) ?? '?';
+            return `        <li><a href="#${name}" class="nav-link" data-target="${name}"><code>${wire}</code> <span class="nav-name">${name.replace('Message', '')}</span></a></li>`;
+        })
+        .join('\n');
     return `      <li class="tree-branch">
         <button class="tree-toggle" aria-expanded="true" onclick="this.setAttribute('aria-expanded', this.getAttribute('aria-expanded')==='true'?'false':'true')">
           <svg class="chevron" width="12" height="12" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -217,21 +228,26 @@ function renderProps(def) {
         .map(([key, prop]) => {
             const opt = required.has(key) ? '' : '?';
             return `  <span class="key">${key}${opt}</span>: <span class="type">${renderType(prop)}</span>`;
-        }).join('\n');
+        })
+        .join('\n');
 }
 
 function renderBody(def) {
     const variants = flattenVariants(def);
     if (variants.length === 1) return `<pre>{\n${renderProps(def)}\n}</pre>`;
-    return variants.map((v) => {
-        const outcome = v.properties?.outcome;
-        const label = outcome?.const ?? outcome?.enum?.join(' | ');
-        if (label === 'refused') {
-            return `<div class="variant-label">outcome: <code>refused</code> &mdash; see <a href="#Refusal" class="response-link">Refusal</a></div>`;
-        }
-        const heading = label ? `<div class="variant-label">outcome: <code>${label}</code></div>` : '';
-        return `${heading}<pre>{\n${renderProps(v)}\n}</pre>`;
-    }).join('\n');
+    return variants
+        .map((v) => {
+            const outcome = v.properties?.outcome;
+            const label = outcome?.const ?? outcome?.enum?.join(' | ');
+            if (label === 'refused') {
+                return `<div class="variant-label">outcome: <code>refused</code> &mdash; see <a href="#Refusal" class="response-link">Refusal</a></div>`;
+            }
+            const heading = label
+                ? `<div class="variant-label">outcome: <code>${label}</code></div>`
+                : '';
+            return `${heading}<pre>{\n${renderProps(v)}\n}</pre>`;
+        })
+        .join('\n');
 }
 
 // All command replies share one refusal shape; document it once instead of on every card.
@@ -270,8 +286,14 @@ function renderMessageCard(name, def, isClient) {
         const ch = clientRegistry[wireType];
         const reqs = requestConsumers[wireType];
         const parts = [];
-        if (ch) parts.push(`Client handler: <code>${ch.fn}</code> <span class="handler-file">${ch.file}</span>`);
-        if (reqs) parts.push(`Requested by <span class="handler-file">${[...reqs].sort().join(', ')}</span>`);
+        if (ch)
+            parts.push(
+                `Client handler: <code>${ch.fn}</code> <span class="handler-file">${ch.file}</span>`,
+            );
+        if (reqs)
+            parts.push(
+                `Requested by <span class="handler-file">${[...reqs].sort().join(', ')}</span>`,
+            );
         if (parts.length === 0) parts.push('Client handler: <span class="dim">none</span>');
         handlerHtml = `\n<div class="handler">${parts.join(' &middot; ')}</div>`;
     }
@@ -291,20 +313,26 @@ function renderMainSection(title, id, messages, isClient, preamble = '') {
 
 function renderMappingTable() {
     const link = (rt) => `<a href="#${rt.typeName}" class="response-link">${rt.typeName}</a>`;
-    const rows = tableRows.map(r => {
-        const reply = r.reply ? link(r.reply) : '<span class="dim">none</span>';
-        const events = r.events.length > 0 ? r.events.map(link).join(', ') : '<span class="dim">&mdash;</span>';
-        const handler = r.handlerFn === '(missing)'
-            ? '<span class="dim">missing</span>'
-            : `<code class="fn">${r.handlerFn}</code>`;
-        return `      <tr>
+    const rows = tableRows
+        .map((r) => {
+            const reply = r.reply ? link(r.reply) : '<span class="dim">none</span>';
+            const events =
+                r.events.length > 0
+                    ? r.events.map(link).join(', ')
+                    : '<span class="dim">&mdash;</span>';
+            const handler =
+                r.handlerFn === '(missing)'
+                    ? '<span class="dim">missing</span>'
+                    : `<code class="fn">${r.handlerFn}</code>`;
+            return `      <tr>
         <td><a href="#${r.clientTypeName}">${r.clientTypeName}</a></td>
         <td><code class="wire">${r.clientWire}</code></td>
         <td>${handler}</td>
         <td>${reply}</td>
         <td>${events}</td>
       </tr>`;
-    }).join('\n');
+        })
+        .join('\n');
 
     return `<section class="group" id="mapping-section">
   <h2>Message Flow</h2>

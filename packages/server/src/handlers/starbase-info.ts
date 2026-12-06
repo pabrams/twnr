@@ -3,7 +3,7 @@ import { requireOnlinePlayer } from '../state/players.js';
 import { getStarbaseSectorNumber } from '../db/queries/sector.js';
 import { getUniverseStats, getOutWarpDegreeDistribution } from '../db/queries/universe.js';
 import { getStartingShipTypeBySlug } from '../db/queries/ship.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 export async function serveStarbaseInfo(playerId: number): Promise<CommandResult<'StarbaseInfo'>> {
     const player = requireOnlinePlayer(playerId);
@@ -47,3 +47,7 @@ export async function serveStarbaseInfo(playerId: number): Promise<CommandResult
         respawnDelaySeconds,
     };
 }
+
+export const starbaseInfoHandlers = {
+    StarbaseInfo: serveStarbaseInfo,
+} satisfies HandlerSlice;

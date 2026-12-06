@@ -16,7 +16,13 @@ import { getPlayerClanId } from '../db/queries/clan.js';
 import { insertMemo } from '../db/queries/message.js';
 import { notifyAndMail } from '../services/notify.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 export function combinedTurnsPerWarp(selfTpw: number, towedTpw: number): number {
     return selfTpw + 2 * towedTpw;
@@ -185,3 +191,8 @@ export async function serveTowAttach(
     };
     return mutateAndReply(attachTowLine, notifyPilotAndReply);
 }
+
+export const towHandlers = {
+    TowSpacecraft: serveTowSpacecraft,
+    TowAttach: serveTowAttach,
+} satisfies HandlerSlice;

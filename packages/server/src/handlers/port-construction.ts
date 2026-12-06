@@ -36,6 +36,7 @@ import {
     type ReplyBody,
     commandRefusal,
     mutateAndReply,
+    type HandlerSlice,
 } from './command.js';
 
 export async function serveConstructPortInfo(
@@ -294,3 +295,9 @@ export async function serveUpgradePort(
         ...result,
     }));
 }
+
+export const portConstructionHandlers = {
+    ConstructPortInfo: serveConstructPortInfo,
+    BuildPort: serveBuildPort,
+    UpgradePort: serveUpgradePort,
+} satisfies HandlerSlice;

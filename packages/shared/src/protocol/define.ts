@@ -90,13 +90,6 @@ export function defineEvent<N extends string, B extends Body>(
     return { name, Schema: stamp(name, body) };
 }
 
-export function defineNamedReply<N extends string, O extends AnyOutcomes>(
-    name: N,
-    outcomes: O,
-): MessageDef<N, ReplyEnvelope<N, O>> {
-    return { name, Schema: buildReplyEnvelope(name, outcomes) };
-}
-
 type AnyMessageDef = MessageDef<string, z.ZodType>;
 
 export type CommandDef<N extends string, Req extends z.ZodType, R extends AnyMessageDef | null> = {
@@ -105,26 +98,20 @@ export type CommandDef<N extends string, Req extends z.ZodType, R extends AnyMes
     readonly reply: R;
 };
 
-type ReplyInput = AnyOutcomes | AnyMessageDef | null;
+type ReplyInput = AnyOutcomes | null;
 
-type ResolvedReply<N extends string, R extends ReplyInput> = R extends AnyMessageDef
-    ? R
-    : R extends AnyOutcomes
-      ? MessageDef<`${N}Result`, ReplyEnvelope<`${N}Result`, R>>
-      : null;
-
-function isMessageDef(x: unknown): x is AnyMessageDef {
-    return typeof x === 'object' && x !== null && 'Schema' in x && 'name' in x;
-}
+type ResolvedReply<N extends string, R extends ReplyInput> = R extends AnyOutcomes
+    ? MessageDef<`${N}Result`, ReplyEnvelope<`${N}Result`, R>>
+    : null;
 
 export function defineCommand<N extends string, Req extends Body, R extends ReplyInput>(
     name: N,
     def: { request: Req; reply: R },
 ): CommandDef<N, EventEnvelope<N, Req>, ResolvedReply<N, R>> {
     const Request = stamp(name, def.request);
-    let reply: AnyMessageDef | null;
-    if (def.reply === null) reply = null;
-    else if (isMessageDef(def.reply)) reply = def.reply;
-    else reply = defineNamedReply(`${name}Result`, def.reply);
+    const reply =
+        def.reply === null
+            ? null
+            : { name: `${name}Result`, Schema: buildReplyEnvelope(`${name}Result`, def.reply) };
     return { name, Request, reply: reply as ResolvedReply<N, R> };
 }

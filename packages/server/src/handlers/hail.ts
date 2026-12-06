@@ -4,7 +4,7 @@ import { onlinePlayers, requireOnlinePlayer } from '../state/players.js';
 import { sendEnvelope } from '../state/messaging.js';
 import { findPlayersByNamePrefix } from '../db/queries/player.js';
 import { insertMemo } from '../db/queries/message.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 export async function serveHailResolve(
     playerId: number,
@@ -55,3 +55,8 @@ export async function serveHailSend(
     }
     return { outcome: 'queued' };
 }
+
+export const hailHandlers = {
+    HailResolve: serveHailResolve,
+    HailSend: serveHailSend,
+} satisfies HandlerSlice;

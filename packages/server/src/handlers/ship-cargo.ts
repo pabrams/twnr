@@ -6,7 +6,7 @@ import {
     markFirstColosJettisonOfDay,
 } from '../db/queries/player.js';
 import { reputationDeltas, experienceDeltas, scalarDelta } from '../game-config.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 export async function serveJettison(playerId: number): Promise<CommandResult<'Jettison'>> {
     const cargo = await getShipCargo(playerId);
@@ -40,3 +40,7 @@ export async function serveJettison(playerId: number): Promise<CommandResult<'Je
         repDelta: appliedRep,
     };
 }
+
+export const shipCargoHandlers = {
+    Jettison: serveJettison,
+} satisfies HandlerSlice;

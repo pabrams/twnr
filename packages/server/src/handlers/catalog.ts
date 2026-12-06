@@ -2,7 +2,7 @@ import { requireOnlinePlayer } from '../state/players.js';
 import { listUniverseShipTypes } from '../db/queries/ship.js';
 import { listUniversePlanetTypes } from '../db/queries/planet.js';
 import { listHardwareCatalog, listShipTypeHardwareMaxForUniverse } from '../db/queries/hardware.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 export async function serveShipCatalog(playerId: number): Promise<CommandResult<'ShipCatalog'>> {
     const player = requireOnlinePlayer(playerId);
@@ -89,3 +89,9 @@ export async function serveHardwareCatalog(): Promise<CommandResult<'HardwareCat
         items: items.map((i) => ({ name: i.name, label: i.label, kind: i.kind })),
     };
 }
+
+export const catalogHandlers = {
+    ShipCatalog: serveShipCatalog,
+    PlanetCatalog: servePlanetCatalog,
+    HardwareCatalog: serveHardwareCatalog,
+} satisfies HandlerSlice;

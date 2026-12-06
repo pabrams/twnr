@@ -12,7 +12,12 @@ import {
     getHardwareStoreRows,
     type HardwareItemRow,
 } from '../db/queries/hardware.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 export async function serveHardwareStoreInfo(
     playerId: number,
@@ -149,3 +154,8 @@ async function buyToggle(
             }) as CommandReply<'BuyHardware'>,
     );
 }
+
+export const hardwareStoreHandlers = {
+    HardwareStoreInfo: serveHardwareStoreInfo,
+    BuyHardware: serveBuyHardware,
+} satisfies HandlerSlice;

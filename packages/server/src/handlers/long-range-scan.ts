@@ -5,7 +5,7 @@ import { getShipHardwareQuantityByName } from '../db/queries/hardware.js';
 import { buildSectorDisplayData } from '../services/sector-display.js';
 import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
-import { type CommandResult, commandRefusal } from './command.js';
+import { type CommandResult, commandRefusal, type HandlerSlice } from './command.js';
 
 const W_PORT = 100;
 const W_SHIP = 40;
@@ -74,3 +74,8 @@ export async function serveVisualScan(playerId: number): Promise<CommandResult<'
 
     return { outcome: 'ok', sectors };
 }
+
+export const longRangeScanHandlers = {
+    DensityScan: serveDensityScan,
+    VisualScan: serveVisualScan,
+} satisfies HandlerSlice;

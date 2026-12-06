@@ -95,7 +95,7 @@ export {
     type ScriptPredicate,
     type ScriptParam,
 } from './scripts.js';
-export { defineCommand, defineEvent, defineNamedReply, outcomes } from './define.js';
+export { defineCommand, defineEvent, outcomes } from './define.js';
 export * from './refusal.js';
 export type { CommandDef, MessageDef, ReplyEnvelope, EventEnvelope } from './define.js';
 
@@ -195,7 +195,7 @@ export const Commands = {
     DeleteAllMail: messaging.DeleteAllMail,
     HailResolve: messaging.HailResolve,
     HailSend: messaging.HailSend,
-    GalacticNewsRange: messaging.GalacticNewsRange,
+    GetNewsRange: messaging.GetNewsRange,
     ReadGalacticNews: messaging.ReadGalacticNews,
     PlayersOnline: catalog.PlayersOnline,
     StarbaseInfo: catalog.StarbaseInfo,

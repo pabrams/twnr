@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineEvent, defineNamedReply, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes } from './define.js';
 
 import {
     Commodity3,
@@ -53,8 +53,8 @@ export type HardwarePriceItem = z.infer<typeof HardwarePriceItemSchema>;
 
 export const TradeAction = z.enum(['buy', 'sell']);
 
-export const HaggleResponseResult = defineNamedReply(
-    'haggleResponseResult',
+/** HaggleCounter and HaggleAccept answer with the same outcome set, each as its own reply. */
+const haggleOutcomes = () =>
     outcomes({
         accepted: {
             finalTotal: Num,
@@ -74,8 +74,7 @@ export const HaggleResponseResult = defineNamedReply(
         rejected: {
             turnsUsed: Num.optional(),
         },
-    }),
-);
+    });
 
 /** Also embedded in DockResult.port. */
 export const PortInfoSchema = z.object({
@@ -205,12 +204,12 @@ export const HaggleCounter = defineCommand('haggleCounter', {
     request: {
         counter: PositiveInt,
     },
-    reply: HaggleResponseResult,
+    reply: haggleOutcomes(),
 });
 
 export const HaggleAccept = defineCommand('haggleAccept', {
     request: {},
-    reply: HaggleResponseResult,
+    reply: haggleOutcomes(),
 });
 
 export const HaggleQuit = defineCommand('haggleQuit', {

@@ -12,7 +12,12 @@ import {
     deleteSectorBeacon,
 } from '../db/queries/beacons.js';
 import { getShipDronesForUpdate, setShipDrones } from '../db/queries/ship.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 const BEACON_HW_NAME = 'buoy';
 export async function serveReleaseBeacon(
@@ -86,3 +91,8 @@ export async function serveAttackBeacon(playerId: number): Promise<CommandResult
         }),
     );
 }
+
+export const beaconHandlers = {
+    ReleaseBeacon: serveReleaseBeacon,
+    AttackBeacon: serveAttackBeacon,
+} satisfies HandlerSlice;

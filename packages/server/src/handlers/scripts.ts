@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ScriptSchema } from '@twnr/shared';
 import type { CommandRequest } from '@twnr/shared';
-import type { CommandResult } from './command.js';
+import type { CommandResult, HandlerSlice } from './command.js';
 
 /** Resolves to packages/server/script-library whether running from src or dist. */
 const SCRIPT_DIR = fileURLToPath(new URL('../../script-library/', import.meta.url));
@@ -39,3 +39,8 @@ export async function serveGetScript(
         return { outcome: 'notFound' };
     }
 }
+
+export const scriptsHandlers = {
+    ListScripts: serveListScripts,
+    GetScript: serveGetScript,
+} satisfies HandlerSlice;

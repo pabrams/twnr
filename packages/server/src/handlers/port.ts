@@ -49,7 +49,13 @@ import {
     getLimpetRemovalFee,
 } from '../db/queries/mines.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 const EMPTY_CARGO = { fuel: 0, organics: 0, equipment: 0, colonists: 0 };
 
@@ -485,3 +491,13 @@ export async function serveLeaveStarbase(
     const sectorData = await buildSectorDisplayData(playerId);
     return { outcome: 'ok', ...sectorData };
 }
+
+export const portHandlers = {
+    PortInfo: servePortInfo,
+    PortTransaction: servePortTransaction,
+    Dock: serveDock,
+    Undock: serveUndock,
+    DockStarbase: serveDockStarbase,
+    RemoveLimpet: serveRemoveLimpet,
+    LeaveStarbase: serveLeaveStarbase,
+} satisfies HandlerSlice;

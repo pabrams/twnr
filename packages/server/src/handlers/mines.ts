@@ -30,7 +30,13 @@ import {
 import { getPlayerClanId } from '../db/queries/clan.js';
 import { isFriendlyOwner } from '../services/owner.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 const MINE_TYPE_TO_HARDWARE: Record<MineType, string> = {
     proximity: 'proximity_mine',
@@ -312,3 +318,11 @@ export async function serveMineDisruptor(
     };
     return mutateAndReply(disruptMines, notifyOwnersAndReply);
 }
+
+export const minesHandlers = {
+    DeployMineInfo: serveDeployMineInfo,
+    DeployMine: serveDeployMine,
+    ListDeployedMines: serveListDeployedMines,
+    TrackSeekerMines: serveTrackSeekerMines,
+    MineDisruptor: serveMineDisruptor,
+} satisfies HandlerSlice;

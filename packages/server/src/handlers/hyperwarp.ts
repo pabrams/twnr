@@ -13,7 +13,7 @@ import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { broadcastPlayerMoved } from '../services/sector-activity.js';
 import { arriveInSector } from '../services/arrival.js';
-import { type CommandResult, commandRefusal } from './command.js';
+import { type CommandResult, commandRefusal, type HandlerSlice } from './command.js';
 
 export async function serveHyperspaceJump(
     playerId: number,
@@ -130,3 +130,7 @@ export async function serveHyperspaceJump(
         turnsUsed: turnResult.turnsUsed,
     };
 }
+
+export const hyperwarpHandlers = {
+    HyperspaceJump: serveHyperspaceJump,
+} satisfies HandlerSlice;

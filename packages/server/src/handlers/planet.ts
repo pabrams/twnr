@@ -62,7 +62,13 @@ import { notifyTurnChange } from '../services/notify.js';
 import { recordGameEvent } from '../services/game-events.js';
 import { notifyPlanetDestroyed } from '../services/planet-destruction.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 export async function serveSectorPlanets(
     playerId: number,
@@ -904,3 +910,21 @@ export async function serveListPlanets(playerId: number): Promise<CommandResult<
         })),
     };
 }
+
+export const planetHandlers = {
+    TerraformInfo: serveTerraformInfo,
+    SectorPlanets: serveSectorPlanets,
+    LandOnPlanet: serveLandOnPlanet,
+    PlanetDisplay: servePlanetDisplay,
+    LeavePlanet: serveLeavePlanet,
+    DestroyPlanet: serveDestroyPlanet,
+    UseTerraformDevice: serveUseTerraformDevice,
+    SetTerraformedPlanet: serveSetTerraformedPlanet,
+    TakeColonists: serveTakeColonists,
+    LeaveColonists: serveLeaveColonists,
+    TakeCommodity: serveTakeCommodity,
+    LeaveCommodity: serveLeaveCommodity,
+    ChangePopulation: serveChangePopulation,
+    ListPlanets: serveListPlanets,
+    ClaimPlanet: serveClaimPlanet,
+} satisfies HandlerSlice;

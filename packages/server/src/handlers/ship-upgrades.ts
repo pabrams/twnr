@@ -14,7 +14,12 @@ import { class0Prices } from '../game-config.js';
 import { currentClass0Prices } from '../services/class0-prices.js';
 import { checkAndDeductTurns } from '../turn-logic.js';
 import { notifyTurnChange } from '../services/notify.js';
-import { type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 async function isAtClass0OrStarbase(
     playerId: number,
@@ -165,3 +170,9 @@ export async function serveBuyHolds(
         },
     );
 }
+
+export const shipUpgradesHandlers = {
+    BuyDrones: serveBuyDrones,
+    BuyShields: serveBuyShields,
+    BuyHolds: serveBuyHolds,
+} satisfies HandlerSlice;

@@ -159,7 +159,7 @@ registerRoutine('readMail', async (ctx) => {
 
 registerRoutine('galacticNews', async (ctx) => {
     echoCommand(ctx, 'galacticNews');
-    const range = await request(ctx, Commands.GalacticNewsRange, {});
+    const range = await request(ctx, Commands.GetNewsRange, {});
     if (!range) return;
     if (range.earliestCreatedAt === null) {
         ctx.io.term.writeln(render(NEWS.noNewsYet));

@@ -7,7 +7,7 @@ import {
 } from '../db/queries/observations.js';
 import { listSectorObservations } from '../services/sector-observations.js';
 import { listSectorPositions, listWarpEdgesByIds } from '../db/queries/sector.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 const MIN_HALF_EXTENT = 50;
 const MAX_HALF_EXTENT = 1_000_000;
@@ -207,3 +207,7 @@ export async function serveNeighborhood(
         warps,
     };
 }
+
+export const neighborhoodHandlers = {
+    Neighborhood: serveNeighborhood,
+} satisfies HandlerSlice;

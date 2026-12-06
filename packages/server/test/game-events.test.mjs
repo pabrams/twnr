@@ -540,8 +540,8 @@ describe('Game events — Galactic News reading', () => {
         try {
             const range = await wsRequest(
                 ws,
-                { type: Commands.GalacticNewsRange.name },
-                Commands.GalacticNewsRange.reply.name,
+                { type: Commands.GetNewsRange.name },
+                Commands.GetNewsRange.reply.name,
             );
             const earliest = await pool.query(
                 `SELECT created_at FROM game_events WHERE universe_id = $1 AND visibility = 'galactic' ORDER BY id LIMIT 1`,

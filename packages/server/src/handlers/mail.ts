@@ -1,5 +1,5 @@
 import { getAllMailForPlayer, deleteAllMailForPlayer } from '../db/queries/message.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 export async function serveReadMail(playerId: number): Promise<CommandResult<'ReadMail'>> {
     const rows = await getAllMailForPlayer(playerId);
@@ -21,3 +21,8 @@ export async function serveDeleteAllMail(
 ): Promise<CommandResult<'DeleteAllMail'>> {
     await deleteAllMailForPlayer(playerId);
 }
+
+export const mailHandlers = {
+    ReadMail: serveReadMail,
+    DeleteAllMail: serveDeleteAllMail,
+} satisfies HandlerSlice;

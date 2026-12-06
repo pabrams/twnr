@@ -44,7 +44,13 @@ import {
     decrementShipHardwareQuantity,
     incrementShipHardwareQuantity,
 } from '../db/queries/hardware.js';
-import { type CommandResult, type Abort, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type CommandResult,
+    type Abort,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 function clanRefOf(clan: Pick<ClanRow, 'id' | 'universe_clan_number' | 'name'>): GameEventClanRef {
     return { clanId: clan.id, clanNumber: clan.universe_clan_number, name: clan.name };
@@ -596,3 +602,16 @@ export async function serveClanDropMember(
 
     return { outcome: 'ok', droppedPlayerId: targetPlayerId, droppedName: targetName };
 }
+
+export const clanHandlers = {
+    ClanCreate: serveClanCreate,
+    ClanJoin: serveClanJoin,
+    ClanLeave: serveClanLeave,
+    ClanList: serveClanList,
+    ClanInfo: serveClanInfo,
+    ClanTransfer: serveClanTransfer,
+    ClanMemo: serveClanMemo,
+    ClanSetPassword: serveClanSetPassword,
+    ClanDropMember: serveClanDropMember,
+    ClanmateLocations: serveClanmateLocations,
+} satisfies HandlerSlice;

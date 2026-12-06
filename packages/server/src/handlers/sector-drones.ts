@@ -43,7 +43,13 @@ import { getPlayerClanId, getClanTotalReputation } from '../db/queries/clan.js';
 import { pvfigsAttackerDeltas, pvfigsMatchup } from '../services/combat-rewards.js';
 import { formatOwner, ownershipFrom } from '../services/owner-format.js';
 import type { PoolClient } from 'pg';
-import { type Abort, type CommandResult, commandRefusal, mutateAndReply } from './command.js';
+import {
+    type Abort,
+    type CommandResult,
+    commandRefusal,
+    mutateAndReply,
+    type HandlerSlice,
+} from './command.js';
 
 export async function serveListDeployedDrones(
     playerId: number,
@@ -470,3 +476,12 @@ export async function serveRetreatFromDrones(
 
     return { outcome: 'ok', ...arrival.sectorData, turnsUsed: turnResult.turnsUsed };
 }
+
+export const sectorDronesHandlers = {
+    DeployDronesInfo: serveDeployDronesInfo,
+    DeployDrones: serveDeployDrones,
+    AttackSectorDrones: serveAttackSectorDrones,
+    RetreatFromDrones: serveRetreatFromDrones,
+    Surrender: serveSurrender,
+    ListDeployedDrones: serveListDeployedDrones,
+} satisfies HandlerSlice;

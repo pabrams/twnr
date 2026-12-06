@@ -6,7 +6,7 @@ import {
     listGalacticNewsSince,
     type GalacticNewsRow,
 } from '../db/queries/game-events.js';
-import { type CommandResult } from './command.js';
+import { type CommandResult, type HandlerSlice } from './command.js';
 
 const NEWS_CHUNK_SIZE = 200;
 
@@ -19,9 +19,7 @@ function toNewsEntry(row: GalacticNewsRow): GalacticNewsEntry | null {
     return { id: row.id, createdAt: row.created_at.toISOString(), event: parsed.data };
 }
 
-export async function serveGalacticNewsRange(
-    playerId: number,
-): Promise<CommandResult<'GalacticNewsRange'>> {
+export async function serveGetNewsRange(playerId: number): Promise<CommandResult<'GetNewsRange'>> {
     const player = requireOnlinePlayer(playerId);
     const earliest = await getEarliestGalacticNewsAt(player.universeId);
     return { outcome: 'ok', earliestCreatedAt: earliest?.toISOString() ?? null };
@@ -47,3 +45,8 @@ export async function serveReadGalacticNews(
         hasMore,
     };
 }
+
+export const galacticNewsHandlers = {
+    GetNewsRange: serveGetNewsRange,
+    ReadGalacticNews: serveReadGalacticNews,
+} satisfies HandlerSlice;

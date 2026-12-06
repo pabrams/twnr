@@ -170,7 +170,7 @@ async function runTradeRoutine(
         let portCurrent = opened.initialOffer;
         let isFinal = false;
         let settled: typeof response | null = null;
-        type HaggleResp = AcceptedReply<'HaggleCounter'>;
+        type HaggleResp = AcceptedReply<'HaggleCounter'> | AcceptedReply<'HaggleAccept'>;
         let response: HaggleResp | null = null;
 
         while (!settled) {
@@ -204,9 +204,15 @@ async function runTradeRoutine(
                 ctx.io.sendMsg(command(Commands.HaggleCounter, { counter }));
             }
 
-            const r = await awaitResponse(ctx, [Commands.HaggleCounter.reply.name]);
+            const r = await awaitResponse(ctx, [
+                Commands.HaggleCounter.reply.name,
+                Commands.HaggleAccept.reply.name,
+            ]);
             if (r === null) return;
-            if (r.type !== Commands.HaggleCounter.reply.name) {
+            if (
+                r.type !== Commands.HaggleCounter.reply.name &&
+                r.type !== Commands.HaggleAccept.reply.name
+            ) {
                 term.writeln(render(PORT.haggleError));
                 break;
             }
