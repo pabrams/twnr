@@ -39,4 +39,14 @@ export const STARBASE = makeDomain('STARBASE', {
     limpetRemoveHint: '[g]Press[/g] [by]R[/by] [g]to have it removed.[/g]',
     limpetRemoved:
         '\r\n[g]The attendant removes the limpet from your hull. [by]{fee}[/by] credits deducted; [by]{credits}[/by] remain.[/g]',
+
+    starbaseLocation:
+        '\r\n[br]***[/br] [bc]Starbase[/bc] [g]is in sector[/g] [by]{sector}[/by] [br]***[/br] ',
+    noStarbase: '\r\n[br]No Starbase in this universe.[/br]',
+
+    shipNamePromptBuyNew:
+        '\r\n[by]Name your new {type}[/by] [mg][[/mg][by]{default}[/by][mg]][/mg][by]: [/by]',
+    shipNamePromptTradein:
+        '\r\n[by]Name your new {type}[/by] [mg][[/mg][by]{default}[/by][mg]][/mg][by]: [/by]',
+    shipNameInvalid: '[br]{message}[/br]',
 });

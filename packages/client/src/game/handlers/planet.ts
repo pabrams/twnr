@@ -1,7 +1,7 @@
 import { Menu } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT, PLANET } from '../messages/index.js';
+import { PLANET } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { showEarthMenu, type DisplayPlanetCtx } from '../display-planet.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
@@ -331,7 +331,7 @@ export const planetDisplay: ReplyHandler<'PlanetDisplay', PlanetContext> = (ctx,
 export const destroyPlanet: ReplyHandler<'DestroyPlanet', PlanetContext> = (ctx, msg) => {
     if (msg.destroyed) {
         ctx.world.mode = Menu.Sector;
-        ctx.io.term.writeln(render(EVENT.planetDestroyed, { name: msg.planetName }));
+        ctx.io.term.writeln(render(PLANET.planetDestroyed, { name: msg.planetName }));
         renderAttributeChange(ctx, msg.expDelta ?? 0, msg.repDelta ?? 0, 'destroying a planet');
         ctx.world.sectorPlayers = msg.players;
         showSectorDisplay(ctx, msg);
@@ -341,20 +341,23 @@ export const destroyPlanet: ReplyHandler<'DestroyPlanet', PlanetContext> = (ctx,
 
 export const planetDestroyed: EventHandler<'PlanetDestroyed', PlanetContext> = (ctx, msg) => {
     const fate = render(
-        msg.cause === 'buster' ? EVENT.planetFateBuster : EVENT.planetFateCollision,
+        msg.cause === 'buster' ? PLANET.planetFateBuster : PLANET.planetFateCollision,
     );
     if (msg.wasOnPlanet) ctx.world.mode = Menu.Sector;
     ctx.io.term.writeln(
-        render(msg.wasOnPlanet ? EVENT.planetDestroyedBeneathYou : EVENT.planetDestroyedInSector, {
-            name: msg.planetName,
-            fate,
-        }),
+        render(
+            msg.wasOnPlanet ? PLANET.planetDestroyedBeneathYou : PLANET.planetDestroyedInSector,
+            {
+                name: msg.planetName,
+                fate,
+            },
+        ),
     );
 };
 
 export const leavePlanet: ReplyHandler<'LeavePlanet', PlanetContext> = (ctx) => {
     ctx.world.mode = Menu.Sector;
-    ctx.io.term.writeln(render(EVENT.leftPlanet));
+    ctx.io.term.writeln(render(PLANET.leftPlanet));
 };
 
 export const listPlanets: ReplyHandler<'ListPlanets', PlanetContext> = (ctx, msg) => {

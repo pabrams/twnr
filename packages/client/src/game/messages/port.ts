@@ -118,4 +118,10 @@ export const PORT = makeDomain('PORT', {
         'Construction underway. Daily advances will be reported by mail ({days} days total).',
     upgradeExpGained: 'For upgrading this StarPort, you receive {exp} experience point(s).',
     upgradeComplete: 'StarPort upgraded!',
+
+    playerDocks: '\r\n[y][bm]{name}[/bm] docks at {port}.[/y]',
+    playerDocksUnknown: '\r\n[y][bm]{name}[/bm] docks at the port.[/y]',
+    playerUndocks: '\r\n[by]The [bm]{ship}[/bm] undocks from {port}.[/by]',
+    playerUndocksUnknownPort: '\r\n[by]The [bm]{ship}[/bm] undocks from the port.[/by]',
+    playerUndocksUnknownShip: '\r\n[by][bm]{name}[/bm] undocks from the port.[/by]',
 });

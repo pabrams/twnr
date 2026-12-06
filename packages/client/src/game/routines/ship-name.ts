@@ -1,7 +1,7 @@
 import { MAX_SHIP_NAME_LENGTH } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT } from '../messages/index.js';
+import { STARBASE } from '../messages/index.js';
 import { askLineRaw } from './prompts.js';
 
 type ShipNamePromptCtx = Pick<GameContext, 'io' | 'input' | 'player'>;
@@ -31,7 +31,7 @@ export async function promptShipName(
         const name = raw.trim() === '' ? fallback : raw.trim();
         if (name.length > MAX_SHIP_NAME_LENGTH) {
             ctx.io.term.writeln(
-                render(EVENT.shipNameInvalid, {
+                render(STARBASE.shipNameInvalid, {
                     message: `Ship name too long (max ${MAX_SHIP_NAME_LENGTH}).`,
                 }),
             );

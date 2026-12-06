@@ -1,6 +1,6 @@
 import { Commands, command } from '@twnr/shared';
 import { render } from '../renderer.js';
-import { CLAN, EVENT } from '../messages/index.js';
+import { CLAN, MAIL } from '../messages/index.js';
 import { echoMenuCommand } from '../display.js';
 import {
     renderClanList,
@@ -108,9 +108,9 @@ registerRoutine('clanTransferMines', (ctx) =>
 
 registerRoutine('clanMemo', async (ctx) => {
     echoMenuCommand(ctx, 'clanMemo');
-    ctx.io.term.writeln(render(EVENT.clanMailServerEstablishing));
-    ctx.io.term.writeln(render(EVENT.clanMemoTypeBanner));
-    const body = await askMultiLine(ctx, render(EVENT.clanMemoLinePrompt));
+    ctx.io.term.writeln(render(MAIL.clanMailServerEstablishing));
+    ctx.io.term.writeln(render(MAIL.clanMemoTypeBanner));
+    const body = await askMultiLine(ctx, render(MAIL.clanMemoLinePrompt));
     if (body === null || body.trim() === '') return;
     const result = await request(ctx, Commands.ClanMemo, { body });
     if (!result) return;

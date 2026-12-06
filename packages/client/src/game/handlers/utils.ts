@@ -1,7 +1,7 @@
 import { Commands, command } from '@twnr/shared';
 import type { TowedAlong } from '@twnr/shared';
 import { render } from '../renderer.js';
-import { EVENT } from '../messages/index.js';
+import { COMMON, TOW } from '../messages/index.js';
 import type { GameContext } from '../types.js';
 
 export type RefreshMinimapCtx = Pick<GameContext, 'io' | 'minimap'>;
@@ -36,14 +36,14 @@ export function renderAttributeChange(
     if (expDelta === 0 && repDelta === 0) return;
     if (expDelta !== 0) {
         ctx.io.term.writeln(
-            render(expDelta > 0 ? EVENT.expGained : EVENT.expLost, {
+            render(expDelta > 0 ? COMMON.expGained : COMMON.expLost, {
                 amount: Math.abs(expDelta),
             }),
         );
     }
     if (repDelta !== 0) {
         ctx.io.term.writeln(
-            render(repDelta > 0 ? EVENT.alignmentUp : EVENT.alignmentDown, {
+            render(repDelta > 0 ? COMMON.alignmentUp : COMMON.alignmentDown, {
                 amount: Math.abs(repDelta),
                 reason,
             }),
@@ -56,7 +56,7 @@ export function renderTowedAlong(
     towed: TowedAlong | undefined,
 ): void {
     if (!towed) return;
-    const tpl = towed.kind === 'manned' ? EVENT.towedAlongManned : EVENT.towedAlongUnmanned;
+    const tpl = towed.kind === 'manned' ? TOW.towedAlongManned : TOW.towedAlongUnmanned;
     ctx.io.term.writeln(render(tpl, { name: towed.name }));
 }
 

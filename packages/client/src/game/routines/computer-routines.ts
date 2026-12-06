@@ -1,6 +1,6 @@
 import { Commands, command } from '@twnr/shared';
 import { render } from '../renderer.js';
-import { COMPUTER, EVENT, NEWS, NOTIFY } from '../messages/index.js';
+import { COMMON, COMPUTER, MAIL, NEWS } from '../messages/index.js';
 import { echoCommand } from '../display.js';
 import { renderMailEntries } from '../display-mail.js';
 import { formatStardate, parseStardate, startOfUtcDay } from '../display-news.js';
@@ -58,7 +58,7 @@ registerRoutine('shipCatalog', async (ctx) => {
         if (idx >= 0 && idx < ships.length) {
             showShipDetail(ctx, ships[idx]);
         } else {
-            ctx.io.term.writeln(render(NOTIFY.invalidSelection));
+            ctx.io.term.writeln(render(COMMON.invalidSelection));
         }
     }
 });
@@ -82,7 +82,7 @@ registerRoutine('planetSpecs', async (ctx) => {
         if (idx >= 0 && idx < planets.length) {
             showPlanetDetail(ctx, planets[idx]);
         } else {
-            ctx.io.term.writeln(render(NOTIFY.invalidSelection));
+            ctx.io.term.writeln(render(COMMON.invalidSelection));
         }
     }
 });
@@ -157,11 +157,11 @@ registerRoutine('readMail', async (ctx) => {
     const reply = await request(ctx, Commands.ReadMail, {});
     if (!reply) return;
     if (reply.memos.length === 0) {
-        ctx.io.term.writeln(render(EVENT.mailReadEmpty));
+        ctx.io.term.writeln(render(MAIL.mailReadEmpty));
         return;
     }
     renderMailEntries(ctx, reply.memos);
-    const del = await askConfirm(ctx, render(EVENT.mailDeletePrompt), { defaultValue: false });
+    const del = await askConfirm(ctx, render(MAIL.mailDeletePrompt), { defaultValue: false });
     if (del) ctx.io.sendMsg(command(Commands.DeleteAllMail, {}));
 });
 
@@ -195,39 +195,39 @@ registerRoutine('galacticNews', async (ctx) => {
 
 registerRoutine('hail', async (ctx) => {
     echoCommand(ctx, 'hail');
-    ctx.io.term.writeln(render(EVENT.hailWhoPrompt));
-    const target = await askLine(ctx, render(EVENT.hailNamePrompt));
+    ctx.io.term.writeln(render(MAIL.hailWhoPrompt));
+    const target = await askLine(ctx, render(MAIL.hailNamePrompt));
     if (target === null) return;
-    ctx.io.term.writeln(render(EVENT.hailRequesting, { name: target }));
+    ctx.io.term.writeln(render(MAIL.hailRequesting, { name: target }));
     const resolved = await request(ctx, Commands.HailResolve, { name: target });
     if (!resolved) return;
     if (resolved.outcome === 'notFound') {
-        ctx.io.term.writeln(render(EVENT.hailNotFound));
+        ctx.io.term.writeln(render(MAIL.hailNotFound));
         return;
     }
     if (resolved.outcome === 'ambiguous') {
-        ctx.io.term.writeln(render(EVENT.hailAmbiguous, { matches: resolved.matches.join(', ') }));
+        ctx.io.term.writeln(render(MAIL.hailAmbiguous, { matches: resolved.matches.join(', ') }));
         return;
     }
     if (resolved.outcome === 'self') {
-        ctx.io.term.writeln(render(EVENT.hailSelf));
+        ctx.io.term.writeln(render(MAIL.hailSelf));
         return;
     }
     const online = resolved.online;
     if (online) {
-        ctx.io.term.writeln(render(EVENT.hailEstablished));
-        ctx.io.term.writeln(render(EVENT.hailTypePrivateBanner));
+        ctx.io.term.writeln(render(MAIL.hailEstablished));
+        ctx.io.term.writeln(render(MAIL.hailTypePrivateBanner));
     } else {
-        ctx.io.term.writeln(render(EVENT.hailNotResponding, { name: resolved.recipientName }));
-        ctx.io.term.writeln(render(EVENT.hailReroutingMail));
-        ctx.io.term.writeln(render(EVENT.hailTypeMailBanner));
+        ctx.io.term.writeln(render(MAIL.hailNotResponding, { name: resolved.recipientName }));
+        ctx.io.term.writeln(render(MAIL.hailReroutingMail));
+        ctx.io.term.writeln(render(MAIL.hailTypeMailBanner));
     }
     const linePrompt = online
-        ? render(EVENT.hailLinePromptOnline)
-        : render(EVENT.hailLinePromptOffline);
+        ? render(MAIL.hailLinePromptOnline)
+        : render(MAIL.hailLinePromptOffline);
     const body = await askMultiLine(ctx, linePrompt);
     if (body === null || body.trim() === '') {
-        ctx.io.term.writeln(render(EVENT.hailEmpty));
+        ctx.io.term.writeln(render(MAIL.hailEmpty));
         return;
     }
     const sendResult = await request(ctx, Commands.HailSend, {
@@ -236,8 +236,8 @@ registerRoutine('hail', async (ctx) => {
     });
     if (!sendResult) return;
     if (sendResult.outcome === 'delivered') {
-        ctx.io.term.writeln(render(EVENT.hailTerminated));
+        ctx.io.term.writeln(render(MAIL.hailTerminated));
     } else if (sendResult.outcome === 'queued') {
-        ctx.io.term.writeln(render(EVENT.hailQueued));
+        ctx.io.term.writeln(render(MAIL.hailQueued));
     }
 });

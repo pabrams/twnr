@@ -96,4 +96,13 @@ export const COMPUTER = makeDomain('COMPUTER', {
     jumpPreferenceOff: '\r\n[g]Jump preference is now [br]OFF[/br].[/g]',
     mineScanPrompt:
         ' Scan which mine type, [mg]<[/mg][by]P[/by][mg]>[/mg] Proximity or [mg]<[/mg][by]L[/by][mg]>[/mg] Limpet ? :',
+
+    universeStatsHeader: '\r\n[bc]=== Universe «{name}» ===[/bc]',
+    universeStatsLine: '  [g]{label}[/g] [by]:[/by] [bc]{value}[/bc]',
+    universeStatsCreated:
+        '  [g]Created[/g] [by]:[/by] [bc]{date}[/bc] [g]([/g][by]{days}[/by] [g]days ago)[/g]',
+    universeStatsDegHeader: '\r\n[bc]Out-warp degree distribution[/bc]',
+    universeStatsDegRow: '  [g]{degree} warp{s}:[/g] [by]{count}[/by] [g]sector{ss}[/g]',
+    universeStatsRespawnNone: '  [g]Respawn delay[/g] [by]:[/by] [bc]none[/bc]',
+    universeStatsRespawnSeconds: '  [g]Respawn delay[/g] [by]:[/by] [bc]{value}[/bc]',
 });

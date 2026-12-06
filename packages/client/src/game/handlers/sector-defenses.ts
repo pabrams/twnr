@@ -1,18 +1,18 @@
 import type { GameContext } from '../types.js';
 import type { ReplyHandler, EventHandler } from './index.js';
 import { render } from '../renderer.js';
-import { EVENT, NOTIFY, PANEL } from '../messages/index.js';
+import { COMMON, DEFENSES, PANEL } from '../messages/index.js';
 import { refreshMinimap, type RefreshMinimapCtx } from './utils.js';
 
 type SectorDefensesContext = Pick<GameContext, 'io' | 'minimap' | 'world'> & RefreshMinimapCtx;
 
 export const deployDrones: ReplyHandler<'DeployDrones', SectorDefensesContext> = (ctx, msg) => {
     if (msg.outcome === 'noShip') {
-        ctx.io.term.writeln(render(EVENT.noShip));
+        ctx.io.term.writeln(render(COMMON.noShip));
         return;
     }
     ctx.io.term.writeln(
-        render(EVENT.deployDronesResult, {
+        render(DEFENSES.deployDronesResult, {
             sector: msg.sectorDrones,
             ship: msg.shipDrones,
         }),
@@ -23,7 +23,7 @@ export const deployDrones: ReplyHandler<'DeployDrones', SectorDefensesContext> =
 export const deployMine: ReplyHandler<'DeployMine', SectorDefensesContext> = (ctx, msg) => {
     const label = msg.mineType === 'seeker' ? 'Limpet' : 'Proximity';
     ctx.io.term.writeln(
-        render(EVENT.deployMineResult, {
+        render(DEFENSES.deployMineResult, {
             label,
             ship: msg.shipMines,
             sector: msg.sectorMines,
@@ -137,7 +137,7 @@ export const trackSeekerMines: ReplyHandler<'TrackSeekerMines', SectorDefensesCo
 export const mineDisruptor: ReplyHandler<'MineDisruptor', SectorDefensesContext> = (ctx, msg) => {
     ctx.io.term.writeln('');
     ctx.io.term.writeln(
-        render(EVENT.disruptorPulse, {
+        render(DEFENSES.disruptorPulse, {
             sector: msg.targetSector,
             removed: msg.minesDisrupted,
             remaining: msg.proximityMinesRemaining,
@@ -153,14 +153,14 @@ export const proximityMineHit: EventHandler<'ProximityMineHit', SectorDefensesCo
     ctx.io.term.writeln('');
     if (msg.destroyed) {
         ctx.io.term.writeln(
-            render(EVENT.proximityHitDestroyed, {
+            render(DEFENSES.proximityHitDestroyed, {
                 detonations: msg.detonations,
                 damage: msg.damage,
             }),
         );
     } else {
         ctx.io.term.writeln(
-            render(EVENT.proximityHit, {
+            render(DEFENSES.proximityHit, {
                 detonations: msg.detonations,
                 damage: msg.damage,
                 drones: msg.dronesLost,
@@ -174,7 +174,7 @@ export const proximityMineHit: EventHandler<'ProximityMineHit', SectorDefensesCo
 export const seekerMineAttached: EventHandler<'SeekerMineAttached', SectorDefensesContext> = (
     ctx,
 ) => {
-    ctx.io.term.writeln(render(EVENT.seekerVictimNotice));
+    ctx.io.term.writeln(render(DEFENSES.seekerVictimNotice));
 };
 
 export const seekerMinePickedUp: EventHandler<'SeekerMinePickedUp', SectorDefensesContext> = (
@@ -183,7 +183,7 @@ export const seekerMinePickedUp: EventHandler<'SeekerMinePickedUp', SectorDefens
 ) => {
     ctx.io.term.writeln('');
     ctx.io.term.writeln(
-        render(EVENT.limpetLatched, { target: msg.targetOwnerName, sector: msg.sector }),
+        render(DEFENSES.limpetLatched, { target: msg.targetOwnerName, sector: msg.sector }),
     );
 };
 
@@ -194,13 +194,13 @@ export const sectorDronesReported: EventHandler<'SectorDronesReported', SectorDe
     ctx.io.term.writeln('');
     const tpl =
         msg.event === 'intrusion'
-            ? EVENT.alertIntrusion
+            ? DEFENSES.alertIntrusion
             : msg.event === 'attacked'
-              ? EVENT.alertAttacked
+              ? DEFENSES.alertAttacked
               : msg.event === 'destroyed'
-                ? EVENT.alertDestroyed
+                ? DEFENSES.alertDestroyed
                 : msg.event === 'retreated'
-                  ? EVENT.alertRetreated
+                  ? DEFENSES.alertRetreated
                   : null;
     if (tpl) {
         const vars: Record<string, unknown> = {
@@ -222,10 +222,10 @@ export const sectorMinesReported: EventHandler<'SectorMinesReported', SectorDefe
     ctx.io.term.writeln('');
     const tpl =
         msg.event === 'disrupted'
-            ? EVENT.alertMinesDisrupted
+            ? DEFENSES.alertMinesDisrupted
             : msg.victimDestroyed
-              ? EVENT.alertMinesDetonatedKill
-              : EVENT.alertMinesDetonated;
+              ? DEFENSES.alertMinesDetonatedKill
+              : DEFENSES.alertMinesDetonated;
     ctx.io.term.writeln(
         render(tpl, {
             intruder: msg.intruderName,
@@ -239,14 +239,14 @@ export const sectorMinesReported: EventHandler<'SectorMinesReported', SectorDefe
 
 const DEFENSE_CHANGE_NOTICES = {
     drones: {
-        deployed: NOTIFY.dronesDeployed,
-        collectedSome: NOTIFY.dronesCollectedSome,
-        collectedAll: NOTIFY.dronesCollectedAll,
+        deployed: DEFENSES.dronesDeployed,
+        collectedSome: DEFENSES.dronesCollectedSome,
+        collectedAll: DEFENSES.dronesCollectedAll,
     },
     mines: {
-        deployed: NOTIFY.minesDeployed,
-        collectedSome: NOTIFY.minesCollectedSome,
-        collectedAll: NOTIFY.minesCollectedAll,
+        deployed: DEFENSES.minesDeployed,
+        collectedSome: DEFENSES.minesCollectedSome,
+        collectedAll: DEFENSES.minesCollectedAll,
     },
 } as const;
 

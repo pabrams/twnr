@@ -31,4 +31,18 @@ export const COMBAT = makeDomain('COMBAT', {
     selfDestructConfirm:
         '[by]Are you sure you want to self-destruct?[/by] [mg]([/mg][by]Y[/by]/[by]N[/by][mg])[/mg] [mg][[/mg][by]N[/by][mg]][/mg][by]:[/by] ',
     selfDestructed: '[br]Your ship explodes in a brilliant flash.[/br]',
+
+    retreated: '\r\n[by]Retreated to sector[/by] [bc]{sector}[/bc]',
+
+    weaponsPoweringUp: '\r\n[br][bm]{attacker}[/bm] is powering up their weapon systems![/br]',
+    droneWaveLaunched:
+        '\r\n[y][bm]{attacker}[/bm] launches a wave of drones at [bm]{defender}[/bm].[/y]',
+
+    alertShipAttacked:
+        '[bm]{attacker}[/bm] attacked your ship! You lost [by]{shields}[/by] shield(s) and [by]{drones}[/by] drone(s).',
+    alertShipShieldsLost:
+        '[bm]{attacker}[/bm] attacked your ship! You lost [by]{shields}[/by] shield(s).',
+    alertShipDronesLost:
+        '[bm]{attacker}[/bm] attacked your ship! You lost [by]{drones}[/by] drone(s).',
+    alertShipDestroyed: '[br]*** [bm]{attacker}[/bm] destroyed your ship! ***[/br]',
 });

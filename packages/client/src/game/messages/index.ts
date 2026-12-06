@@ -8,9 +8,12 @@ import { PLANET } from './planet.js';
 import { STARBASE } from './starbase.js';
 import { COMPUTER } from './computer.js';
 import { COMBAT } from './combat.js';
+import { DEFENSES } from './sector-defenses.js';
+import { MOVEMENT } from './movement.js';
+import { TOW } from './tow.js';
+import { MAIL } from './mail.js';
 import { NOTIFY } from './notifications.js';
 import { TRANSACTION } from './transactions.js';
-import { EVENT } from './events.js';
 import { PANEL } from './panels.js';
 import { COMMAND } from './commands.js';
 import { CLAN } from './clan.js';
@@ -29,9 +32,12 @@ export {
     STARBASE,
     COMPUTER,
     COMBAT,
+    DEFENSES,
+    MOVEMENT,
+    TOW,
+    MAIL,
     NOTIFY,
     TRANSACTION,
-    EVENT,
     PANEL,
     COMMAND,
     CLAN,
@@ -55,9 +61,12 @@ function buildAndRegister() {
         STARBASE,
         COMPUTER,
         COMBAT,
+        DEFENSES,
+        MOVEMENT,
+        TOW,
+        MAIL,
         NOTIFY,
         TRANSACTION,
-        EVENT,
         PANEL,
         COMMAND,
         CLAN,

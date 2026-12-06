@@ -1,6 +1,18 @@
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT, NEWS, NOTIFY, PANEL } from '../messages/index.js';
+import {
+    COMMON,
+    COMPUTER,
+    MAIL,
+    MOVEMENT,
+    NEWS,
+    NOTIFY,
+    PANEL,
+    PLANET,
+    PORT,
+    STARBASE,
+    TOW,
+} from '../messages/index.js';
 import { type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
@@ -41,10 +53,10 @@ export const welcome: EventHandler<'Welcome', LifecycleContext> = (ctx, msg) => 
 
     ctx.io.term.writeln(render(NEWS.connectHint));
     if (msg.newMailCount === 0) {
-        ctx.io.term.writeln(render(EVENT.mailConnectNone));
+        ctx.io.term.writeln(render(MAIL.mailConnectNone));
     } else {
         ctx.io.term.writeln(
-            render(EVENT.mailConnectHint, {
+            render(MAIL.mailConnectHint, {
                 count: msg.newMailCount,
                 s: msg.newMailCount === 1 ? '' : 's',
             }),
@@ -59,15 +71,15 @@ export const welcome: EventHandler<'Welcome', LifecycleContext> = (ctx, msg) => 
 
 export const playerMoved: EventHandler<'PlayerMoved', LifecycleContext> = (ctx, msg) => {
     ctx.io.term.writeln(
-        render(msg.direction === 'in' ? NOTIFY.playerIn : NOTIFY.playerOut, {
+        render(msg.direction === 'in' ? MOVEMENT.playerIn : MOVEMENT.playerOut, {
             name: msg.playerName,
         }),
     );
     if (msg.towedAlong) {
         const tpl =
             msg.towedAlong.kind === 'manned'
-                ? EVENT.playerMovedTowedManned
-                : EVENT.playerMovedTowedUnmanned;
+                ? TOW.playerMovedTowedManned
+                : TOW.playerMovedTowedUnmanned;
         const verb = msg.direction === 'in' ? 'enters' : 'leaves';
         ctx.io.term.writeln(
             render(tpl, {
@@ -86,34 +98,32 @@ export const sectorActivity: EventHandler<'SectorActivity', LifecycleContext> = 
         case 'land':
             ctx.io.term.writeln(
                 target !== null
-                    ? render(NOTIFY.playerLandsPlanet, { name, planet: target })
-                    : render(NOTIFY.playerLandsPlanetUnknown, { name }),
+                    ? render(PLANET.playerLandsPlanet, { name, planet: target })
+                    : render(PLANET.playerLandsPlanetUnknown, { name }),
             );
             break;
         case 'liftoff':
             ctx.io.term.writeln(
                 target !== null
-                    ? render(NOTIFY.playerLiftsOff, { name, planet: target })
-                    : render(NOTIFY.playerLiftsOffUnknown, { name }),
+                    ? render(PLANET.playerLiftsOff, { name, planet: target })
+                    : render(PLANET.playerLiftsOffUnknown, { name }),
             );
             break;
         case 'dock':
             ctx.io.term.writeln(
                 target !== null
-                    ? render(NOTIFY.playerDocks, { name, port: target })
-                    : render(NOTIFY.playerDocksUnknown, { name }),
+                    ? render(PORT.playerDocks, { name, port: target })
+                    : render(PORT.playerDocksUnknown, { name }),
             );
             break;
         case 'undock':
             if (msg.shipName === null) {
-                ctx.io.term.writeln(render(NOTIFY.playerUndocksUnknownShip, { name }));
+                ctx.io.term.writeln(render(PORT.playerUndocksUnknownShip, { name }));
             } else if (target === null) {
-                ctx.io.term.writeln(
-                    render(NOTIFY.playerUndocksUnknownPort, { ship: msg.shipName }),
-                );
+                ctx.io.term.writeln(render(PORT.playerUndocksUnknownPort, { ship: msg.shipName }));
             } else {
                 ctx.io.term.writeln(
-                    render(NOTIFY.playerUndocks, { ship: msg.shipName, port: target }),
+                    render(PORT.playerUndocks, { ship: msg.shipName, port: target }),
                 );
             }
             break;
@@ -147,11 +157,11 @@ export const neighborhood: ReplyHandler<'Neighborhood', LifecycleContext> = (ctx
 export const starbaseInfo: ReplyHandler<'StarbaseInfo', LifecycleContext> = (ctx, msg) => {
     ctx.world.starbaseSector = msg.sector;
     if (msg.sector != null) {
-        ctx.io.term.writeln(render(NOTIFY.starbaseLocation, { sector: msg.sector }));
+        ctx.io.term.writeln(render(STARBASE.starbaseLocation, { sector: msg.sector }));
     } else {
-        ctx.io.term.writeln(render(NOTIFY.noStarbase));
+        ctx.io.term.writeln(render(STARBASE.noStarbase));
     }
-    ctx.io.term.writeln(render(NOTIFY.universeStatsHeader, { name: msg.universeName }));
+    ctx.io.term.writeln(render(COMPUTER.universeStatsHeader, { name: msg.universeName }));
     const createdDate = (() => {
         try {
             return new Date(msg.createdAt).toLocaleString();
@@ -160,65 +170,65 @@ export const starbaseInfo: ReplyHandler<'StarbaseInfo', LifecycleContext> = (ctx
         }
     })();
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsCreated, { date: createdDate, days: msg.daysElapsed }),
+        render(COMPUTER.universeStatsCreated, { date: createdDate, days: msg.daysElapsed }),
     );
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsLine, {
+        render(COMPUTER.universeStatsLine, {
             label: 'Sectors           ',
             value: fmt(msg.sectorCount),
         }),
     );
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsLine, {
+        render(COMPUTER.universeStatsLine, {
             label: 'Ports at creation ',
             value: fmt(msg.portCount),
         }),
     );
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsLine, {
+        render(COMPUTER.universeStatsLine, {
             label: 'Max planets/sector',
             value: fmt(msg.maxPlanetsPerSector),
         }),
     );
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsLine, {
+        render(COMPUTER.universeStatsLine, {
             label: 'Starting credits  ',
             value: fmt(msg.startingCredits),
         }),
     );
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsLine, {
+        render(COMPUTER.universeStatsLine, {
             label: 'Starting turns    ',
             value: fmt(msg.startingTurns),
         }),
     );
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsLine, {
+        render(COMPUTER.universeStatsLine, {
             label: 'Starting drones   ',
             value: fmt(msg.startingDrones),
         }),
     );
     ctx.io.term.writeln(
-        render(NOTIFY.universeStatsLine, {
+        render(COMPUTER.universeStatsLine, {
             label: 'Starting holds    ',
             value: fmt(msg.startingHolds),
         }),
     );
     if (msg.respawnDelaySeconds <= 0) {
-        ctx.io.term.writeln(render(NOTIFY.universeStatsRespawnNone));
+        ctx.io.term.writeln(render(COMPUTER.universeStatsRespawnNone));
     } else {
         ctx.io.term.writeln(
-            render(NOTIFY.universeStatsRespawnSeconds, {
+            render(COMPUTER.universeStatsRespawnSeconds, {
                 value: formatDuration(msg.respawnDelaySeconds),
             }),
         );
     }
-    ctx.io.term.writeln(render(NOTIFY.universeStatsDegHeader));
+    ctx.io.term.writeln(render(COMPUTER.universeStatsDegHeader));
     for (let deg = 1; deg <= 6; deg++) {
         const count = msg.outWarpDistribution[deg] ?? 0;
         if (count === 0) continue;
         ctx.io.term.writeln(
-            render(NOTIFY.universeStatsDegRow, {
+            render(COMPUTER.universeStatsDegRow, {
                 degree: deg,
                 s: deg === 1 ? '' : 's',
                 count: fmt(count),
@@ -229,5 +239,5 @@ export const starbaseInfo: ReplyHandler<'StarbaseInfo', LifecycleContext> = (ctx
 };
 
 export const protocolError: EventHandler<'ProtocolError', LifecycleContext> = (ctx, msg) => {
-    ctx.io.term.writeln(render(NOTIFY.error, { message: msg.message }));
+    ctx.io.term.writeln(render(COMMON.error, { message: msg.message }));
 };

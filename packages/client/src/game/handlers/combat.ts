@@ -2,7 +2,7 @@ import { Menu, Commands, command } from '@twnr/shared';
 import type { TowedAlong, EncounterArrivalData } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { COMBAT, EVENT, NOTIFY } from '../messages/index.js';
+import { COMBAT, COMMON, MOVEMENT, TOW } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { showDroneEncounter, type DisplayCombatCtx } from '../display-combat.js';
 import {
@@ -50,11 +50,11 @@ export function showEncounterArrival(
     ctx.encounter.ownerName = msg.ownerName;
     showSectorDisplay(ctx, msg);
     renderTowedAlong(ctx, msg.towedAlong);
-    if (msg.freedFromTow) ctx.io.term.writeln(render(EVENT.towFreedFromTow));
+    if (msg.freedFromTow) ctx.io.term.writeln(render(TOW.towFreedFromTow));
     refreshMinimap(ctx);
     if (ctx.autopilot.path.length > 0) {
         ctx.autopilot.paused = true;
-        ctx.io.term.writeln(render(EVENT.autopilotDisengaged));
+        ctx.io.term.writeln(render(MOVEMENT.autopilotDisengaged));
     }
     showDroneEncounter(ctx, msg.sectorDrones?.quantity ?? 0, msg.shipDrones);
     openEncounterMenu(ctx);
@@ -62,7 +62,7 @@ export function showEncounterArrival(
 
 export const attackSectorDrones: ReplyHandler<'AttackSectorDrones', CombatContext> = (ctx, msg) => {
     if (msg.outcome === 'noShip') {
-        ctx.io.term.writeln(render(EVENT.noShip));
+        ctx.io.term.writeln(render(COMMON.noShip));
         return;
     }
     ctx.io.term.writeln('');
@@ -79,14 +79,14 @@ export const attackSectorDrones: ReplyHandler<'AttackSectorDrones', CombatContex
             ctx.autopilot.paused = false;
             if (atDestination) {
                 const dest = ctx.autopilot.path[ctx.autopilot.path.length - 1];
-                ctx.io.term.writeln(render(EVENT.autopilotArrived, { sector: dest }));
+                ctx.io.term.writeln(render(MOVEMENT.autopilotArrived, { sector: dest }));
                 ctx.autopilot.path = [];
                 ctx.autopilot.step = 0;
             } else {
                 const nextSector = ctx.autopilot.path[ctx.autopilot.step];
                 ctx.autopilot.step = ctx.autopilot.step + 1;
-                ctx.io.term.writeln(render(EVENT.autopilotResuming));
-                ctx.io.term.writeln(render(EVENT.autopilotWarping, { sector: nextSector }));
+                ctx.io.term.writeln(render(MOVEMENT.autopilotResuming));
+                ctx.io.term.writeln(render(MOVEMENT.autopilotWarping, { sector: nextSector }));
                 ctx.io.sendMsg(command(Commands.Move, { sector: nextSector }));
                 resumedWithMove = true;
             }
@@ -122,13 +122,13 @@ export const retreatFromDrones: ReplyHandler<'RetreatFromDrones', CombatContext>
         ctx.autopilot.path = [];
         ctx.autopilot.step = 0;
         ctx.autopilot.paused = false;
-        ctx.io.term.writeln(render(EVENT.autopilotCancelled));
+        ctx.io.term.writeln(render(MOVEMENT.autopilotCancelled));
     }
     if (msg.outcome === 'destroyed') {
-        ctx.io.term.writeln(render(EVENT.shipDestroyed, { reason: msg.reason }));
+        ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
         return;
     }
-    ctx.io.term.writeln(render(EVENT.retreated, { sector: msg.sector }));
+    ctx.io.term.writeln(render(COMBAT.retreated, { sector: msg.sector }));
     if (msg.outcome === 'encounter') {
         showEncounterArrival(ctx, msg);
         return;
@@ -139,12 +139,12 @@ export const retreatFromDrones: ReplyHandler<'RetreatFromDrones', CombatContext>
 };
 
 export const weaponsPoweringUp: EventHandler<'WeaponsPoweringUp', CombatContext> = (ctx, msg) => {
-    ctx.io.term.writeln(render(NOTIFY.weaponsPoweringUp, { attacker: msg.attackerName }));
+    ctx.io.term.writeln(render(COMBAT.weaponsPoweringUp, { attacker: msg.attackerName }));
 };
 
 export const droneWaveLaunched: EventHandler<'DroneWaveLaunched', CombatContext> = (ctx, msg) => {
     ctx.io.term.writeln(
-        render(NOTIFY.droneWaveLaunched, {
+        render(COMBAT.droneWaveLaunched, {
             attacker: msg.attackerName,
             defender: msg.defenderName,
         }),
@@ -157,13 +157,13 @@ export const shipAttacked: EventHandler<'ShipAttacked', CombatContext> = (ctx, m
     const drones = msg.defenderDronesLost;
     ctx.io.term.writeln('');
     if (msg.destroyed) {
-        ctx.io.term.writeln(render(EVENT.alertShipDestroyed, { attacker }));
+        ctx.io.term.writeln(render(COMBAT.alertShipDestroyed, { attacker }));
     } else if (shields > 0 && drones > 0) {
-        ctx.io.term.writeln(render(EVENT.alertShipAttacked, { attacker, shields, drones }));
+        ctx.io.term.writeln(render(COMBAT.alertShipAttacked, { attacker, shields, drones }));
     } else if (shields > 0) {
-        ctx.io.term.writeln(render(EVENT.alertShipShieldsLost, { attacker, shields }));
+        ctx.io.term.writeln(render(COMBAT.alertShipShieldsLost, { attacker, shields }));
     } else if (drones > 0) {
-        ctx.io.term.writeln(render(EVENT.alertShipDronesLost, { attacker, drones }));
+        ctx.io.term.writeln(render(COMBAT.alertShipDronesLost, { attacker, drones }));
     }
     renderAttributeChange(ctx, msg.expDelta ?? 0, msg.repDelta ?? 0, 'losing your ship');
 };

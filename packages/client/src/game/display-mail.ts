@@ -1,6 +1,6 @@
 import type { GameContext } from './types.js';
 import { render } from './renderer.js';
-import { EVENT } from './messages/index.js';
+import { MAIL } from './messages/index.js';
 
 export type MailEntry = {
     id: number;
@@ -28,13 +28,13 @@ export function formatMailTime(iso: string): string {
 
 function renderBody(body: string): string[] {
     const lines = body.split(/\r?\n/);
-    return lines.map((line) => render(EVENT.mailBodyLine, { line }));
+    return lines.map((line) => render(MAIL.mailBodyLine, { line }));
 }
 
 export function renderMailEntry(ctx: MailCtx, entry: MailEntry): void {
     if (entry.senderName !== null) {
         ctx.io.term.writeln(
-            render(EVENT.mailReceivedFromHeader, {
+            render(MAIL.mailReceivedFromHeader, {
                 name: entry.senderName,
                 time: formatMailTime(entry.createdAt),
             }),

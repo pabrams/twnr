@@ -11,7 +11,7 @@ import {
 } from '../display-starbase.js';
 import { showShipDetail } from '../display-computer.js';
 import { class0QtyPreamble } from '../display-port.js';
-import { COMMON, COMPUTER, EVENT, NOTIFY, STARBASE } from '../messages/index.js';
+import { COMMON, COMPUTER, STARBASE } from '../messages/index.js';
 import { registerRoutine } from './types.js';
 import { askChar, askConfirm, askNumber } from './prompts.js';
 import { awaitResponse } from './io.js';
@@ -42,7 +42,7 @@ registerRoutine('buyShip', async (ctx) => {
         }
         const idx = letterToIndex(ch);
         if (idx < 0 || idx >= ships.length) {
-            ctx.io.term.writeln(render(NOTIFY.invalidSelection));
+            ctx.io.term.writeln(render(COMMON.invalidSelection));
             continue;
         }
         const ship = ships[idx];
@@ -56,7 +56,9 @@ registerRoutine('buyShip', async (ctx) => {
         const yes = await askConfirm(ctx, render(STARBASE.tradeinConfirm));
         if (yes === null) continue;
         const isTradein = yes;
-        const promptTpl = isTradein ? EVENT.shipNamePromptTradein : EVENT.shipNamePromptBuyNew;
+        const promptTpl = isTradein
+            ? STARBASE.shipNamePromptTradein
+            : STARBASE.shipNamePromptBuyNew;
         const name = await promptShipName(ctx, promptTpl, ship.displayName ?? ship.name);
         if (name === null) return;
         ctx.io.sendMsg(
@@ -92,7 +94,7 @@ registerRoutine('examineShips', async (ctx) => {
         if (idx >= 0 && idx < ships.length) {
             showShipDetail(ctx, ships[idx]);
         } else {
-            ctx.io.term.writeln(render(NOTIFY.invalidSelection));
+            ctx.io.term.writeln(render(COMMON.invalidSelection));
         }
     }
 });

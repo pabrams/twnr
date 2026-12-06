@@ -8,7 +8,7 @@ import {
 } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT, TRANSACTION, PORT, STARBASE } from '../messages/index.js';
+import { PORT, STARBASE, TOW, TRANSACTION } from '../messages/index.js';
 import { showCommerceReport, showSectorDisplay, type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
@@ -31,7 +31,7 @@ type CommodityKey = keyof PortClassActions;
 export async function runDockFlow(ctx: PortContext, msg: AcceptedReply<'Dock'>): Promise<void> {
     if (!msg.docked || !msg.port) return;
     ctx.world.dockedPortInfo = msg.port;
-    if (msg.freedFromTow) ctx.io.term.writeln(render(EVENT.towFreedByDock));
+    if (msg.freedFromTow) ctx.io.term.writeln(render(TOW.towFreedByDock));
     if (msg.port.class === 0) {
         ctx.world.mode = Menu.Class0;
         if (msg.class0Prices) ctx.catalogs.class0Prices = msg.class0Prices;

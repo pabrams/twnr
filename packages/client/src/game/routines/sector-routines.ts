@@ -1,7 +1,18 @@
 import { Menu, type AcceptedReply, Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { COMPUTER, EVENT, NOTIFY, PANEL, PLANET, PORT, SECTOR } from '../messages/index.js';
+import {
+    COMMON,
+    COMPUTER,
+    DEFENSES,
+    MOVEMENT,
+    NOTIFY,
+    PANEL,
+    PLANET,
+    PORT,
+    SECTOR,
+    TOW,
+} from '../messages/index.js';
 import {
     echoCommand,
     echoMenuCommand,
@@ -53,7 +64,7 @@ async function runNonAdjacentFlow(ctx: GameContext, sector: number): Promise<voi
     });
     if (!path) return;
     if (path.hops === 0) {
-        ctx.io.term.writeln(render(EVENT.alreadyInSector));
+        ctx.io.term.writeln(render(MOVEMENT.alreadyInSector));
         return;
     }
     const pathFound = path.path.length > 1;
@@ -68,7 +79,7 @@ async function runNonAdjacentFlow(ctx: GameContext, sector: number): Promise<voi
         }
     }
     if (!pathFound) {
-        ctx.io.term.writeln(render(EVENT.noPathFound));
+        ctx.io.term.writeln(render(MOVEMENT.noPathFound));
         return;
     }
     await promptAutopilotEngage(ctx, path);
@@ -113,8 +124,8 @@ async function promptAutopilotEngage(
     ctx.autopilot.path = msg.path.map((p) => p.sector);
     ctx.autopilot.step = 2;
     const nextSector = ctx.autopilot.path[1];
-    ctx.io.term.writeln(render(EVENT.autopilotEngaged));
-    ctx.io.term.writeln(render(EVENT.autopilotWarping, { sector: nextSector }));
+    ctx.io.term.writeln(render(MOVEMENT.autopilotEngaged));
+    ctx.io.term.writeln(render(MOVEMENT.autopilotWarping, { sector: nextSector }));
     ctx.io.sendMsg(command(Commands.Move, { sector: nextSector }));
 }
 
@@ -173,25 +184,25 @@ registerRoutine('deployDronesInfo', async (ctx) => {
     const reply = await request(ctx, Commands.DeployDronesInfo, {});
     if (!reply) return;
     if (reply.outcome === 'noShip') {
-        ctx.io.term.writeln(render(EVENT.noShip));
+        ctx.io.term.writeln(render(COMMON.noShip));
         return;
     }
     const total = reply.shipDrones + reply.sectorDrones;
     const minInSector = Math.max(0, total - reply.shipMaxDrones);
     ctx.io.term.writeln('');
     ctx.io.term.writeln(
-        render(EVENT.deployDronesInfo, {
+        render(DEFENSES.deployDronesInfo, {
             total,
             max: reply.shipMaxDrones,
             minInSector,
         }),
     );
-    const qty = await askNumber(ctx, render(EVENT.deployDronesPrompt, { minInSector }), {
+    const qty = await askNumber(ctx, render(DEFENSES.deployDronesPrompt, { minInSector }), {
         min: 0,
         defaultValue: -1,
     });
     if (qty === null) return;
-    const ownership = await askDeployOwnership(ctx, render(EVENT.deployOwnershipPrompt));
+    const ownership = await askDeployOwnership(ctx, render(DEFENSES.deployOwnershipPrompt));
     if (ownership === null) return;
     ctx.io.sendMsg(command(Commands.DeployDrones, { quantity: qty, ownership }));
 });
@@ -407,7 +418,7 @@ registerRoutine('jettisonMenu', async (ctx) => {
 });
 
 registerRoutine('handleMinesMenu', async (ctx) => {
-    const typeChar = await askChar(ctx, render(EVENT.mineTypePrompt), ['p', 'l']);
+    const typeChar = await askChar(ctx, render(DEFENSES.mineTypePrompt), ['p', 'l']);
     if (typeChar === null) return;
     const mineType: 'proximity' | 'seeker' = typeChar === 'p' ? 'proximity' : 'seeker';
 
@@ -418,7 +429,7 @@ registerRoutine('handleMinesMenu', async (ctx) => {
     const total = info.shipMines + info.sectorMines;
     ctx.io.term.writeln('');
     ctx.io.term.writeln(
-        render(EVENT.handleMinesInfo, {
+        render(DEFENSES.handleMinesInfo, {
             label,
             ship: info.shipMines,
             sector: info.sectorMines,
@@ -427,7 +438,7 @@ registerRoutine('handleMinesMenu', async (ctx) => {
         }),
     );
 
-    const qty = await askNumber(ctx, render(EVENT.handleMinesPrompt, { label }), {
+    const qty = await askNumber(ctx, render(DEFENSES.handleMinesPrompt, { label }), {
         min: 0,
         defaultValue: -1,
     });
@@ -438,7 +449,7 @@ registerRoutine('handleMinesMenu', async (ctx) => {
 });
 
 registerRoutine('mineDisruptorMenu', async (ctx) => {
-    const target = await askNumber(ctx, render(EVENT.disruptorTargetPrompt), {
+    const target = await askNumber(ctx, render(DEFENSES.disruptorTargetPrompt), {
         min: 1,
     });
     if (target === null) return;
@@ -480,7 +491,7 @@ registerRoutine('land', async (ctx) => {
     }
     const planets = response.planets;
     if (planets.length === 0) {
-        ctx.io.term.writeln(render(EVENT.noPlanetsToLand));
+        ctx.io.term.writeln(render(PLANET.noPlanetsToLand));
         return;
     }
     showPlanetSelectMenu(ctx, planets);
@@ -503,23 +514,23 @@ registerRoutine('useTerraformDevice', async (ctx) => {
     echoCommand(ctx, 'terraformInfo');
     const info = await request(ctx, Commands.TerraformInfo, {});
     if (!info) return;
-    ctx.io.term.writeln(render(EVENT.terraformDevicesAvailable, { count: info.devices }));
-    const ok = await askConfirm(ctx, render(EVENT.terraformConfirm), { defaultValue: false });
+    ctx.io.term.writeln(render(PLANET.terraformDevicesAvailable, { count: info.devices }));
+    const ok = await askConfirm(ctx, render(PLANET.terraformConfirm), { defaultValue: false });
     if (!ok) return;
 
     const result = await request(ctx, Commands.UseTerraformDevice, {});
     if (!result) return;
     const planet = result.planet;
-    ctx.io.term.writeln(render(EVENT.terraformNarrative));
-    if (result.collision) ctx.io.term.writeln(render(EVENT.terraformCollision));
+    ctx.io.term.writeln(render(PLANET.terraformNarrative));
+    if (result.collision) ctx.io.term.writeln(render(PLANET.terraformCollision));
     renderAttributeChange(ctx, result.expDelta ?? 0, result.repDelta ?? 0, 'creating a planet');
 
     const typeLabel = planet.displayType ?? planet.type;
-    const rawName = await askLineRaw(ctx, render(EVENT.terraformNamePrompt, { type: typeLabel }));
+    const rawName = await askLineRaw(ctx, render(PLANET.terraformNamePrompt, { type: typeLabel }));
     const name = rawName === null || rawName === '' ? planet.name : rawName;
     let ownership: 'personal' | 'clan' = 'personal';
     if (ctx.player.clanId !== null) {
-        const ch = await askChar(ctx, render(EVENT.terraformOwnershipPrompt), ['c', 'p'], {
+        const ch = await askChar(ctx, render(PLANET.terraformOwnershipPrompt), ['c', 'p'], {
             defaultChar: 'p',
         });
         ownership = ch === 'c' ? 'clan' : 'personal';
@@ -530,9 +541,9 @@ registerRoutine('useTerraformDevice', async (ctx) => {
         ownership,
     });
     if (!setRes) return;
-    ctx.io.term.writeln(render(EVENT.terraformConfirmed, { name: setRes.name }));
+    ctx.io.term.writeln(render(PLANET.terraformConfirmed, { name: setRes.name }));
     ctx.io.term.writeln(
-        render(EVENT.terraformDevicesRemaining, { count: result.terraformDevices }),
+        render(PLANET.terraformDevicesRemaining, { count: result.terraformDevices }),
     );
 });
 
@@ -644,11 +655,11 @@ registerRoutine('towSpacecraft', async (ctx) => {
     if (!reply) return;
 
     if (reply.outcome === 'disengaged') {
-        ctx.io.term.writeln(render(EVENT.towDisengaged));
+        ctx.io.term.writeln(render(TOW.towDisengaged));
         return;
     }
     if (reply.outcome === 'none') {
-        ctx.io.term.writeln(render(EVENT.towNoShips));
+        ctx.io.term.writeln(render(TOW.towNoShips));
         return;
     }
 
@@ -657,7 +668,7 @@ registerRoutine('towSpacecraft', async (ctx) => {
     const viewerClanId = ctx.player.clanId;
 
     const renderClanSuffix = (n: number | null) =>
-        n !== null ? render(EVENT.towClanSuffix, { num: n }) : '';
+        n !== null ? render(TOW.towClanSuffix, { num: n }) : '';
 
     const renderUnmannedOwnership = (o: (typeof unmanned)[number]['ownership']): string => {
         if (o.kind === 'player') {
@@ -677,22 +688,22 @@ registerRoutine('towSpacecraft', async (ctx) => {
         const attach = await request(ctx, Commands.TowAttach, { shipId });
         if (!attach) return;
         ctx.io.term.writeln(
-            render(EVENT.towEngaged, { name: attach.targetName, tpw: attach.turnsPerWarp }),
+            render(TOW.towEngaged, { name: attach.targetName, tpw: attach.turnsPerWarp }),
         );
     };
 
     if (manned.length > 0) {
-        const wantManned = await askConfirm(ctx, render(EVENT.towMannedConfirm), {
+        const wantManned = await askConfirm(ctx, render(TOW.towMannedConfirm), {
             defaultValue: false,
         });
         if (wantManned === null) return;
         if (wantManned) {
-            ctx.io.term.writeln(render(EVENT.towMannedHeading));
+            ctx.io.term.writeln(render(TOW.towMannedHeading));
             manned.forEach((p, i) => {
                 const clanSuffix = renderClanSuffix(p.clanNumber);
                 const tpl = p.shipTypeDisplayName
-                    ? EVENT.towMannedItemColored
-                    : EVENT.towMannedItemPlain;
+                    ? TOW.towMannedItemColored
+                    : TOW.towMannedItemPlain;
                 ctx.io.term.writeln(
                     render(tpl, {
                         index: i + 1,
@@ -706,17 +717,17 @@ registerRoutine('towSpacecraft', async (ctx) => {
                 );
             });
             if (manned.every((p) => p.drones > 0)) {
-                ctx.io.term.writeln(render(EVENT.towCannotMannedWithDrones));
+                ctx.io.term.writeln(render(TOW.towCannotMannedWithDrones));
                 return;
             }
-            const idx = await askNumber(ctx, render(EVENT.towSelectPrompt), {
+            const idx = await askNumber(ctx, render(TOW.towSelectPrompt), {
                 min: 1,
                 max: manned.length,
             });
             if (idx === null) return;
             const picked = manned[idx - 1];
             if (picked.drones > 0) {
-                ctx.io.term.writeln(render(EVENT.towCannotMannedWithDrones));
+                ctx.io.term.writeln(render(TOW.towCannotMannedWithDrones));
                 return;
             }
             await finalizeAttach(picked.shipId);
@@ -725,11 +736,11 @@ registerRoutine('towSpacecraft', async (ctx) => {
     }
 
     if (unmanned.length > 0) {
-        ctx.io.term.writeln(render(EVENT.towUnmannedHeading, { sector }));
+        ctx.io.term.writeln(render(TOW.towUnmannedHeading, { sector }));
         unmanned.forEach((s, i) => {
             const tpl = s.shipTypeDisplayName
-                ? EVENT.towUnmannedItemColored
-                : EVENT.towUnmannedItemPlain;
+                ? TOW.towUnmannedItemColored
+                : TOW.towUnmannedItemPlain;
             ctx.io.term.writeln(
                 render(tpl, {
                     index: i + 1,
@@ -741,7 +752,7 @@ registerRoutine('towSpacecraft', async (ctx) => {
                 }),
             );
         });
-        const idx = await askNumber(ctx, render(EVENT.towSelectPrompt), {
+        const idx = await askNumber(ctx, render(TOW.towSelectPrompt), {
             min: 1,
             max: unmanned.length,
         });

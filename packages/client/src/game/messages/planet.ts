@@ -197,4 +197,42 @@ export const PLANET = makeDomain('PLANET', {
     bwarpBeamedFlavor:
         '\r\n[bg]Beamed to sector [/bg][bc]{sector}[/bc][bg] ([/bg][bc]{hops}[/bc][bg] hop(s)).[/bg]',
     bwarpError: '[br]Transporter error[/br]: [g]{message}[/g]',
+
+    planetDestroyed: '\r\n[br]Planet {name} destroyed![/br]',
+    planetDestroyedBeneathYou:
+        '\r\n[br]*** Planet {name} is {fate} beneath you! You scramble back to your ship. ***[/br]',
+    planetDestroyedInSector: '\r\n[br]Planet {name} in this sector is {fate}![/br]',
+    planetFateBuster: 'blown apart',
+    planetFateCollision: 'destroyed in a collision',
+
+    terraformDevicesAvailable: '\r\n[g]You have[/g] [bc]{count}[/bc] [g]Terraform Devices.[/g]',
+    terraformConfirm:
+        '[by]Do you wish to launch one?[/by] [mg]([/mg][by]Y[/by]/[by]N[/by][mg])[/mg] [mg][[/mg][by]N[/by][mg]][/mg] ',
+    terraformNarrative:
+        '\r\n[g]Your science officer locates a land mass with the requisite attributes, and your\r\n' +
+        'communications officer contacts the galactic planet registry to record your\r\n' +
+        'intention to terraform in this sector.[/g]\r\n\r\n' +
+        '[g]Orbiting the target, you launch a terraform device. A few minutes later, you\r\n' +
+        'see a bright point where the device touches down, and a brilliant glowing ring\r\n' +
+        'expands quickly from the point of impact until it has spread over the entire\r\n' +
+        'surface.[/g]\r\n\r\n' +
+        '[g]Now you just need some colonists to settle here and work the natural\r\n' +
+        'resources.[/g]',
+    terraformNamePrompt:
+        '\r\n[by]What do you want to name this planet?[/by] [g]({type}) (Leave blank for random name)[/g]\r\n[mg]>[/mg] ',
+    terraformOwnershipPrompt:
+        '\r\n[by]Should this be a ([/by][bc]C[/bc][by])lan planet or ([/by][bc]P[/bc][by])ersonal planet?[/by] [mg][[/mg][by]P[/by][mg]][/mg] ',
+    terraformConfirmed: '\r\n[bg]Planet[/bg] [bc]{name}[/bc] [bg]registered.[/bg]',
+    terraformCollision: '[by:r]*** Warning ***: intersecting orbits detected![/by:r]',
+    terraformDevicesRemaining: '  [by]Terraform devices remaining[/by]: [bc]{count}[/bc]',
+
+    leftPlanet: '\r\n[y]You return to your ship and leave the planet.[/y]',
+    noPlanetsToLand:
+        "\r\n[g]There's no planet in this sector.[/g]" +
+        '\r\n[g]You can create one with a terraform device.[/g]',
+
+    playerLandsPlanet: '\r\n[y][bm]{name}[/bm] lands on {planet}.[/y]',
+    playerLandsPlanetUnknown: '\r\n[y][bm]{name}[/bm] lands on a planet.[/y]',
+    playerLiftsOff: '\r\n[by][bm]{name}[/bm] lifts off {planet}.[/by]',
+    playerLiftsOffUnknown: '\r\n[by][bm]{name}[/bm] lifts off a planet.[/by]',
 });

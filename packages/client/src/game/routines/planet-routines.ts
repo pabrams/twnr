@@ -1,7 +1,7 @@
 import { Menu, Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { EVENT, PLANET } from '../messages/index.js';
+import { COMMON, PLANET } from '../messages/index.js';
 import { echoCommand } from '../display.js';
 import { registerRoutine } from './types.js';
 import { askChar, askConfirm, askLineWithShortcuts, askNumber } from './prompts.js';
@@ -434,7 +434,7 @@ registerRoutine('baseTransporter', async (ctx) => {
         const beam = await request(ctx, Commands.BwarpBeam, { targetSector: target, commit: true });
         if (!beam) return;
         if (beam.outcome === 'destroyed') {
-            term.writeln(render(EVENT.shipDestroyed, { reason: beam.reason }));
+            term.writeln(render(COMMON.shipDestroyed, { reason: beam.reason }));
             return;
         }
         if (beam.outcome === 'encounter') {

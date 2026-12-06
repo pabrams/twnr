@@ -39,7 +39,10 @@
     "preview:combat:watch": "tsx watch scripts/preview-messages.ts COMBAT",
     "preview:notify:watch": "tsx watch scripts/preview-messages.ts NOTIFY",
     "preview:transaction:watch": "tsx watch scripts/preview-messages.ts TRANSACTION",
-    "preview:event:watch": "tsx watch scripts/preview-messages.ts EVENT",
+    "preview:defenses:watch": "tsx watch scripts/preview-messages.ts DEFENSES",
+    "preview:movement:watch": "tsx watch scripts/preview-messages.ts MOVEMENT",
+    "preview:tow:watch": "tsx watch scripts/preview-messages.ts TOW",
+    "preview:mail:watch": "tsx watch scripts/preview-messages.ts MAIL",
     "preview:panel:watch": "tsx watch scripts/preview-messages.ts PANEL",
     "docs": "node scripts/gen-envelope-schemas.mjs && node scripts/generate-docs.mjs"
   },

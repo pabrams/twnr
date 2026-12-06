@@ -15,4 +15,16 @@ export const COMMON = makeDomain('COMMON', {
     promptMinimum: '[y]Minimum is[/y] [by]{min}[/by][y].[/y]',
     promptMaximum: '[y]Maximum is[/y] [by]{max}[/by][y].[/y]',
     promptYesNo: '[y]Please answer Y or N (Q to cancel).[/y]',
+
+    noShip: '\r\n[br]You do not have a ship.[/br]',
+    shipDestroyed: '\r\n[br]*** Your ship was destroyed: {reason} ***[/br]',
+
+    expGained: '[g]You receive [by]{amount}[/by] experience point(s).[/g]',
+    expLost: '[g]You lost [by]{amount}[/by] experience point(s).[/g]',
+    alignmentUp: 'Your alignment went up by {amount} point(s) for {reason}.',
+    alignmentDown: 'Your alignment went down by {amount} point(s) for {reason}.',
+
+    error: '\r\n[r]{message}[/r]',
+    invalidSelection: '[br]Invalid selection.[/br]',
+    unknownCommand: 'Unknown command: {cmd}',
 });

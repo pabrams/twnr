@@ -1,7 +1,7 @@
 import { Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { NOTIFY, EVENT, COMPUTER } from '../messages/index.js';
+import { COMMON, COMPUTER, MOVEMENT, TOW } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
 import { type DisplayCombatCtx } from '../display-combat.js';
@@ -26,15 +26,15 @@ export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
             const moreHops = inAutopilot && ctx.autopilot.step < ctx.autopilot.path.length;
             showSectorDisplay(ctx, msg);
             renderTowedAlong(ctx, msg.towedAlong);
-            if (msg.freedFromTow) ctx.io.term.writeln(render(EVENT.towFreedFromTow));
+            if (msg.freedFromTow) ctx.io.term.writeln(render(TOW.towFreedFromTow));
             refreshMinimap(ctx);
             if (moreHops) {
                 const nextSector = ctx.autopilot.path[ctx.autopilot.step];
                 ctx.autopilot.step = ctx.autopilot.step + 1;
-                ctx.io.term.writeln(render(EVENT.autopilotWarping, { sector: nextSector }));
+                ctx.io.term.writeln(render(MOVEMENT.autopilotWarping, { sector: nextSector }));
                 ctx.io.sendMsg(command(Commands.Move, { sector: nextSector }));
             } else if (inAutopilot) {
-                ctx.io.term.writeln(render(EVENT.autopilotArrived, { sector: msg.sector }));
+                ctx.io.term.writeln(render(MOVEMENT.autopilotArrived, { sector: msg.sector }));
                 ctx.autopilot.path = [];
                 ctx.autopilot.step = 0;
             }
@@ -50,9 +50,9 @@ export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
                 ctx.autopilot.path = [];
                 ctx.autopilot.step = 0;
                 ctx.autopilot.paused = false;
-                ctx.io.term.writeln(render(EVENT.autopilotCancelled));
+                ctx.io.term.writeln(render(MOVEMENT.autopilotCancelled));
             }
-            ctx.io.term.writeln(render(EVENT.noShip));
+            ctx.io.term.writeln(render(COMMON.noShip));
             break;
         case 'destroyed':
             if (ctx.autopilot.path.length > 0) {
@@ -60,7 +60,7 @@ export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
                 ctx.autopilot.step = 0;
                 ctx.autopilot.paused = false;
             }
-            ctx.io.term.writeln(render(EVENT.shipDestroyed, { reason: msg.reason }));
+            ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
             break;
     }
 };
@@ -71,18 +71,18 @@ export const moveRefused: RefusalHandler<'Move', MovementContext> = (ctx) => {
         ctx.autopilot.path = [];
         ctx.autopilot.step = 0;
         ctx.autopilot.paused = false;
-        ctx.io.term.writeln(render(EVENT.autopilotCancelled));
+        ctx.io.term.writeln(render(MOVEMENT.autopilotCancelled));
     }
 };
 
 export const hyperspaceJump: ReplyHandler<'HyperspaceJump', MovementContext> = (ctx, msg) => {
     if (msg.outcome === 'destroyed') {
-        ctx.io.term.writeln(render(EVENT.shipDestroyed, { reason: msg.reason }));
+        ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
         return;
     }
     if (msg.outcome === 'encounter') {
         ctx.io.term.writeln(
-            render(EVENT.hyperspaceJump, {
+            render(MOVEMENT.hyperspaceJump, {
                 sector: msg.sector,
                 fuel: msg.fuelUsed,
                 turns: msg.turnsUsed,
@@ -92,7 +92,7 @@ export const hyperspaceJump: ReplyHandler<'HyperspaceJump', MovementContext> = (
         return;
     }
     ctx.io.term.writeln(
-        render(EVENT.hyperspaceJump, {
+        render(MOVEMENT.hyperspaceJump, {
             sector: msg.targetSector,
             fuel: msg.fuelUsed,
             turns: msg.turnsUsed,
@@ -103,7 +103,7 @@ export const hyperspaceJump: ReplyHandler<'HyperspaceJump', MovementContext> = (
 
 export const previousSector: ReplyHandler<'MoveToPrevious', MovementContext> = (ctx, msg) => {
     if (msg.sector === null) {
-        ctx.io.term.writeln(render(NOTIFY.noPreviousSector));
+        ctx.io.term.writeln(render(MOVEMENT.noPreviousSector));
     } else {
         ctx.io.sendMsg(command(Commands.Move, { sector: msg.sector }));
     }
