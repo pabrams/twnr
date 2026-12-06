@@ -81,6 +81,18 @@ export const PlanetDestroyed = defineEvent('planetDestroyed', {
     wasOnPlanet: Bool,
 });
 
+export const PlanetDestroyedReported = defineEvent('planetDestroyedReported', {
+    byName: Str,
+    planetName: Str,
+    sector: Int,
+});
+
+export const PlanetClaimedReported = defineEvent('planetClaimedReported', {
+    byName: Str,
+    planetName: Str,
+    sector: Int,
+});
+
 /** On Earth's sector the only planet is Earth, so the server lands the player straight away. */
 export const SectorPlanets = defineCommand('sectorPlanets', {
     request: {},

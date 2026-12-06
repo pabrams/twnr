@@ -467,6 +467,14 @@ export async function serveClanTransfer(
                 sender: { kind: 'player', playerId: senderId, displayName: senderName },
                 kind: `transfer_${kind}`,
                 body: memoBody,
+                event: {
+                    type: Events.ClanTransferReceived.name,
+                    fromName: senderName,
+                    kind,
+                    ...(kind === 'mines' ? { mineType } : {}),
+                    quantity,
+                    delivered,
+                },
             });
 
             return { outcome: 'ok', kind, targetPlayerId, targetName, quantity, delivered };

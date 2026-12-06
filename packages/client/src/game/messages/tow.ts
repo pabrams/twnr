@@ -28,6 +28,10 @@ export const TOW = makeDomain('TOW', {
     towReleasedAlert: '\r\n[bc]{name} is no longer locked in tow.[/bc]',
     towAttachedAlert: '\r\n[bc]{name} locks a tractor beam on your ship.[/bc]',
     towedAlongManned: ' [bc]{name} enters the sector with you.[/bc]',
+    shipTowedAlert:
+        '\r\n[bc][bm]{name}[/bm] towed your ship from sector [by]{from}[/by] to sector [by]{to}[/by].[/bc]',
+    shipTowReleasedAlert:
+        '\r\n[bc][bm]{name}[/bm] released the tow line on your ship in sector [by]{sector}[/by].[/bc]',
     towedAlongUnmanned: ' [bc]The {name} (ship) enters the sector with you.[/bc]',
     playerMovedTowedManned:
         '[bc] {towedName} (trader in tow) {verb} the sector with {moverName}.[/bc]',

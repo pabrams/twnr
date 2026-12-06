@@ -355,6 +355,32 @@ export const planetDestroyed: EventHandler<'PlanetDestroyed', PlanetContext> = (
     );
 };
 
+export const planetDestroyedReported: EventHandler<'PlanetDestroyedReported', PlanetContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln(
+        render(PLANET.planetDestroyedReported, {
+            name: msg.byName,
+            planet: msg.planetName,
+            sector: msg.sector,
+        }),
+    );
+};
+
+export const planetClaimedReported: EventHandler<'PlanetClaimedReported', PlanetContext> = (
+    ctx,
+    msg,
+) => {
+    ctx.io.term.writeln(
+        render(PLANET.planetClaimedReported, {
+            name: msg.byName,
+            planet: msg.planetName,
+            sector: msg.sector,
+        }),
+    );
+};
+
 export const leavePlanet: ReplyHandler<'LeavePlanet', PlanetContext> = (ctx) => {
     ctx.world.mode = Menu.Sector;
     ctx.io.term.writeln(render(PLANET.leftPlanet));

@@ -231,6 +231,11 @@ export const PLANET = makeDomain('PLANET', {
         "\r\n[g]There's no planet in this sector.[/g]" +
         '\r\n[g]You can create one with a terraform device.[/g]',
 
+    planetDestroyedReported:
+        '\r\n[br][bm]{name}[/bm] destroyed planet {planet} in sector [by]{sector}[/by].[/br]',
+    planetClaimedReported:
+        '\r\n[by][bm]{name}[/bm] claimed planet {planet} in sector [bc]{sector}[/bc].[/by]',
+
     playerLandsPlanet: '\r\n[y][bm]{name}[/bm] lands on {planet}.[/y]',
     playerLandsPlanetUnknown: '\r\n[y][bm]{name}[/bm] lands on a planet.[/y]',
     playerLiftsOff: '\r\n[by][bm]{name}[/bm] lifts off {planet}.[/by]',

@@ -26,3 +26,24 @@ export const clanMembershipChanged: EventHandler<'ClanMembershipChanged', ClanMe
 ) => {
     ctx.player.clanId = msg.clanId;
 };
+
+export const clanTransferReceived: EventHandler<'ClanTransferReceived', ClanContext> = (
+    ctx,
+    msg,
+) => {
+    const label =
+        msg.kind === 'mines'
+            ? msg.mineType === 'seeker'
+                ? 'Limpet mines'
+                : 'Proximity mines'
+            : msg.kind;
+    let line = render(CLAN.transferReceived, {
+        delivered: msg.delivered,
+        label,
+        name: msg.fromName,
+    });
+    if (msg.kind !== 'credits' && msg.delivered < msg.quantity) {
+        line += render(CLAN.transferReceivedDiscarded, { discarded: msg.quantity - msg.delivered });
+    }
+    ctx.io.term.writeln(line);
+};

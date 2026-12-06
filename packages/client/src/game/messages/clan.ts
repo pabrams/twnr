@@ -84,4 +84,7 @@ export const CLAN = makeDomain('CLAN', {
     incomingMemoHeader: '\r\n[by]== Memo ==[/by]',
     incomingMemoLine: '[g]{from}: {body}[/g]',
     notLeader: '[br]Only the clan leader can do that.[/br]',
+
+    transferReceived: '\r\n[bc]Received [by]{delivered}[/by] {label} from [bm]{name}[/bm].[/bc]',
+    transferReceivedDiscarded: ' [y]({discarded} discarded — at capacity.)[/y]',
 });

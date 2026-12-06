@@ -63,6 +63,17 @@ export const TowAttached = defineEvent('towAttached', {
     towingName: Str,
 });
 
+export const ShipTowed = defineEvent('shipTowed', {
+    byName: Str,
+    fromSector: Int,
+    toSector: Int,
+});
+
+export const ShipTowReleased = defineEvent('shipTowReleased', {
+    byName: Str,
+    sector: Int,
+});
+
 export const ShipInfo = defineCommand('shipInfo', {
     request: {},
     reply: outcomes({

@@ -40,6 +40,11 @@ export async function serveTowSpacecraft(
                 sender: { kind: 'player', playerId, displayName: player.name },
                 kind: 'tow',
                 body: `I released the tow line on your ship in sector ${player.sector}.`,
+                event: {
+                    type: Events.ShipTowReleased.name,
+                    byName: player.name,
+                    sector: player.sector,
+                },
             });
         }
         return { outcome: 'disengaged' };

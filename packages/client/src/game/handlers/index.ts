@@ -95,6 +95,8 @@ const handlers: HandlerMap = {
     [Commands.PlanetDisplay.reply.name]: planet.planetDisplay,
     [Commands.DestroyPlanet.reply.name]: planet.destroyPlanet,
     [Events.PlanetDestroyed.name]: planet.planetDestroyed,
+    [Events.PlanetDestroyedReported.name]: planet.planetDestroyedReported,
+    [Events.PlanetClaimedReported.name]: planet.planetClaimedReported,
     [Commands.LeavePlanet.reply.name]: planet.leavePlanet,
     [Commands.ListPlanets.reply.name]: planet.listPlanets,
 
@@ -120,12 +122,15 @@ const handlers: HandlerMap = {
     [Events.HailReceived.name]: mail.hailReceived,
     [Events.Notice.name]: mail.notice,
     [Events.ClanMembershipChanged.name]: clan.clanMembershipChanged,
+    [Events.ClanTransferReceived.name]: clan.clanTransferReceived,
 
     [Commands.DensityScan.reply.name]: longRangeScan.densityScan,
     [Commands.VisualScan.reply.name]: longRangeScan.visualScan,
 
     [Events.TowReleased.name]: tow.towReleased,
     [Events.TowAttached.name]: tow.towAttached,
+    [Events.ShipTowed.name]: tow.shipTowed,
+    [Events.ShipTowReleased.name]: tow.shipTowReleased,
 
     [Events.StatsSnapshot.name]: (ctx, msg) => {
         ctx.ship.shipDrones = msg.ship.drones;

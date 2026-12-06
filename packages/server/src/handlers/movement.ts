@@ -121,6 +121,12 @@ export async function serveMove(
                 sender: { kind: 'player', playerId, displayName: player.name },
                 kind: 'tow',
                 body: `I towed you from sector ${currentSector} to sector ${targetSector}.`,
+                event: {
+                    type: Events.ShipTowed.name,
+                    byName: player.name,
+                    fromSector: currentSector,
+                    toSector: targetSector,
+                },
             });
         }
     }

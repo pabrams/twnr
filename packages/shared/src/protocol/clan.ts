@@ -56,6 +56,14 @@ export const ClanMembershipChanged = defineEvent('clanMembershipChanged', {
     reason: z.enum(['dropped', 'dissolved', 'other']),
 });
 
+export const ClanTransferReceived = defineEvent('clanTransferReceived', {
+    fromName: Str,
+    kind: ClanTransferKindSchema,
+    mineType: MineTypeSchema.optional(),
+    quantity: Int,
+    delivered: Int,
+});
+
 export const ClanMemoReceived = defineEvent('clanMemoReceived', {
     senderName: Str,
 });

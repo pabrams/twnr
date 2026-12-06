@@ -1,4 +1,5 @@
 import { Events } from '@twnr/shared';
+import type { ServerEnvelope } from '@twnr/shared';
 import { onlinePlayers } from '../state/players.js';
 import { sendEnvelope } from '../state/messaging.js';
 import { insertMemo, insertSystemMemo } from '../db/queries/message.js';
@@ -17,27 +18,20 @@ export function notifyTurnChange(playerId: number, turnsDelta: number, reason: s
     sendEnvelope(playerId, { type: Events.Notice.name, senderLabel: null, body });
 }
 
+/** Records mail for the recipient and, when they are online, pushes the typed event. */
 export async function notifyAndMail(opts: {
     recipientId: number;
     sender: NotifySender;
     kind: string;
     body: string;
     clanId?: number | null;
+    event: ServerEnvelope;
 }): Promise<void> {
-    const { recipientId, sender, kind, body, clanId = null } = opts;
-    let notifyLabel: string;
+    const { recipientId, sender, kind, body, clanId = null, event } = opts;
     if (sender.kind === 'player') {
         await insertMemo(recipientId, sender.playerId, clanId, kind, body);
-        notifyLabel = sender.displayName;
     } else {
         await insertSystemMemo(recipientId, sender.label, kind, body);
-        notifyLabel = sender.label;
     }
-    if (onlinePlayers[recipientId]) {
-        sendEnvelope(recipientId, {
-            type: Events.Notice.name,
-            senderLabel: notifyLabel,
-            body,
-        });
-    }
+    await sendEnvelope(recipientId, event);
 }
