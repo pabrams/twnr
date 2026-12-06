@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { Commands, Menu } from '@twnr/shared';
 import type { GameContext } from '../src/game/types.js';
 import { getRoutine } from '../src/game/routines/types.js';
+import { dispatch } from '../src/game/handlers/index.js';
 import '../src/game/routines/combat-routines.js';
 
 const STRIP_ANSI = /\x1b\[[0-9;]*m/g;
@@ -36,6 +37,8 @@ function createHarness(replies: Record<string, Reply>) {
                 const reply = replies[msg.type];
                 if (!reply) return;
                 queueMicrotask(() => {
+                    // Mirror connection.ts: dispatch handlers render before an awaiting routine resumes.
+                    dispatch(ctx, reply as never);
                     const pending = input.pendingResponse;
                     input.pendingResponse = null;
                     pending?.resolve(reply);
@@ -65,7 +68,13 @@ const targetsReply = {
     type: Commands.AttackTargets.reply.name,
     outcome: 'ok',
     players: [
-        { id: 2, name: 'p1', shipTypeName: 'gunstar', shipTypeDisplayName: 'Havoc GunStar', drones: 164 },
+        {
+            id: 2,
+            name: 'p1',
+            shipTypeName: 'gunstar',
+            shipTypeDisplayName: 'Havoc GunStar',
+            drones: 164,
+        },
         { id: 3, name: 'p2', shipTypeName: 'cruiser', shipTypeDisplayName: null, drones: 10 },
     ],
     shipDrones: 270,

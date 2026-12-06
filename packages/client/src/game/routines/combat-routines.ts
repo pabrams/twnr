@@ -3,7 +3,6 @@ import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import { COMBAT, SECTOR } from '../messages/index.js';
 import { echoCommand } from '../display.js';
-import { renderAttributeChange } from '../handlers/utils.js';
 import { registerRoutine } from './types.js';
 import { askConfirm, askNumber } from './prompts.js';
 import { request } from './io.js';
@@ -23,31 +22,6 @@ async function offerBeaconAttack(ctx: GameContext): Promise<void> {
     if (reply?.destroyed) ctx.io.term.writeln(render(SECTOR.attackBeaconDestroyed));
 }
 
-function renderAttackResult(
-    ctx: GameContext,
-    target: AttackTarget,
-    result: AcceptedReply<'AttackShip'>,
-): void {
-    ctx.io.term.writeln(
-        render(COMBAT.attackDronesLost, {
-            lost: result.attackerDronesLost,
-            remaining: result.attackerDronesRemaining,
-        }),
-    );
-    ctx.io.term.writeln(
-        render(COMBAT.attackDronesDestroyed, {
-            destroyed: result.defenderDronesLost,
-            remaining: result.defenderDronesRemaining,
-        }),
-    );
-    if (result.destroyed) {
-        ctx.io.term.writeln(
-            render(COMBAT.attackShipDestroyed, { name: target.name, ship: shipLabel(target) }),
-        );
-    }
-    renderAttributeChange(ctx, result.expDelta ?? 0, result.repDelta ?? 0, 'combat');
-}
-
 async function attackPlayer(ctx: GameContext, target: AttackTarget): Promise<void> {
     const poweredUp = await request(ctx, Commands.PowerUpWeapons, { targetPlayerId: target.id });
     if (!poweredUp) return;
@@ -60,7 +34,6 @@ async function attackPlayer(ctx: GameContext, target: AttackTarget): Promise<voi
     if (!drones) return;
     const result = await request(ctx, Commands.AttackShip, { targetPlayerId: target.id, drones });
     if (!result) return;
-    renderAttackResult(ctx, target, result);
     ctx.io.sendMsg(command(Commands.SectorDisplay, {}));
 }
 

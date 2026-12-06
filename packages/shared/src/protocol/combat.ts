@@ -122,6 +122,8 @@ export const AttackShip = defineCommand('attackShip', {
     reply: outcomes({
         ok: {
             destroyed: Bool,
+            targetName: Str,
+            targetShipName: Str,
             attackerDronesLost: Num,
             attackerDronesRemaining: Num,
             defenderDronesLost: Num,

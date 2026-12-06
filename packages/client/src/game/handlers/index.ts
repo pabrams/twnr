@@ -80,6 +80,7 @@ const handlers: HandlerMap = {
     [Commands.BuyHardware.reply.name]: hardwareStore.buyHardware,
     [Commands.HardwareStoreInfo.reply.name]: hardwareStore.hardwareStoreInfo,
 
+    [Commands.AttackShip.reply.name]: combat.attackShip,
     [Commands.AttackSectorDrones.reply.name]: combat.attackSectorDrones,
     [Commands.RetreatFromDrones.reply.name]: combat.retreatFromDrones,
     [Commands.Surrender.reply.name]: combat.surrender,

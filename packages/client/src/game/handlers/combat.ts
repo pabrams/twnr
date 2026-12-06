@@ -60,6 +60,27 @@ export function showEncounterArrival(
     openEncounterMenu(ctx);
 }
 
+export const attackShip: ReplyHandler<'AttackShip', CombatContext> = (ctx, msg) => {
+    ctx.io.term.writeln(
+        render(COMBAT.attackDronesLost, {
+            lost: msg.attackerDronesLost,
+            remaining: msg.attackerDronesRemaining,
+        }),
+    );
+    ctx.io.term.writeln(
+        render(COMBAT.attackDronesDestroyed, {
+            destroyed: msg.defenderDronesLost,
+            remaining: msg.defenderDronesRemaining,
+        }),
+    );
+    if (msg.destroyed) {
+        ctx.io.term.writeln(
+            render(COMBAT.attackShipDestroyed, { name: msg.targetName, ship: msg.targetShipName }),
+        );
+    }
+    renderAttributeChange(ctx, msg.expDelta ?? 0, msg.repDelta ?? 0, 'combat');
+};
+
 export const attackSectorDrones: ReplyHandler<'AttackSectorDrones', CombatContext> = (ctx, msg) => {
     if (msg.outcome === 'noShip') {
         ctx.io.term.writeln(render(COMMON.noShip));

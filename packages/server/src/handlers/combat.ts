@@ -265,6 +265,7 @@ export async function serveAttackShip(
 
         return {
             destroyed,
+            targetShipName: targetShip.ship_display_name ?? targetShip.ship_type_slug,
             attackerDronesLost,
             attackerDronesRemaining: attackerDrones - attackerDronesLost,
             defenderDronesLost,
@@ -315,6 +316,8 @@ export async function serveAttackShip(
         return {
             outcome: 'ok',
             destroyed,
+            targetName: targetInfo.name,
+            targetShipName: result.targetShipName,
             attackerDronesLost,
             attackerDronesRemaining: result.attackerDronesRemaining,
             defenderDronesLost,
