@@ -409,8 +409,6 @@ export async function getPlanetDisplayData(playerId: number): Promise<{
     const onPlanetId = playerRes.rows[0]?.on_planet_id;
     if (!onPlanetId) return null;
 
-    await getPlanetBase(onPlanetId);
-
     const planetRes = await pool.query(
         `SELECT pl.id, pl.universe_planet_number, pl.sector_id, pl.name, pl.type, pt.display_name AS display_type,
                 pl.owner_player_id, pl.owner_clan_id,

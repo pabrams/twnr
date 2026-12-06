@@ -61,6 +61,7 @@ import { cargoUsed } from './cargo-utils.js';
 import { notifyTurnChange } from '../services/notify.js';
 import { recordGameEvent } from '../services/game-events.js';
 import { notifyPlanetDestroyed } from '../services/planet-destruction.js';
+import { settlePlanet } from '../services/planet-settlement.js';
 import type { PoolClient } from 'pg';
 import {
     type Abort,
@@ -111,6 +112,7 @@ export async function serveLandOnPlanet(
     await setOnPlanet(playerId, planetId);
     void broadcastSectorActivity(playerId, 'land', planet.name);
 
+    await settlePlanet(planetId);
     const display = await getPlanetDisplayData(playerId);
     if (!display) {
         return commandRefusal('planetGone');
@@ -165,6 +167,7 @@ export async function servePlanetDisplay(
         return commandRefusal('notOnPlanet');
     }
 
+    await settlePlanet(onPlanetId);
     const data = await getPlanetDisplayData(playerId);
     if (!data) {
         return commandRefusal('planetGone');

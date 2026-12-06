@@ -25,12 +25,19 @@ async function recordBaseUpgraded(
     );
 }
 
+export async function settleDueBaseConstruction(
+    planetId: number,
+    db: Queryable = pool,
+): Promise<void> {
+    const completed = await completeDueBaseConstruction(planetId, db);
+    if (completed) await recordBaseUpgraded(completed, db);
+}
+
 export async function settleAndGetPlanetBase(
     planetId: number,
     db: Queryable = pool,
 ): Promise<PlanetBaseRow | null> {
-    const completed = await completeDueBaseConstruction(planetId, db);
-    if (completed) await recordBaseUpgraded(completed, db);
+    await settleDueBaseConstruction(planetId, db);
     return getPlanetBase(planetId, db);
 }
 
