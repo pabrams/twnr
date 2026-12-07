@@ -92,8 +92,11 @@ export function defineEvent<N extends string, B extends Body>(
 
 type AnyMessageDef = MessageDef<string, z.ZodType>;
 
+export type CommandKind = 'command' | 'query';
+
 export type CommandDef<N extends string, Req extends z.ZodType, R extends AnyMessageDef | null> = {
     readonly name: N;
+    readonly kind: CommandKind;
     readonly Request: Req;
     readonly reply: R;
 };
@@ -104,7 +107,8 @@ type ResolvedReply<N extends string, R extends ReplyInput> = R extends AnyOutcom
     ? MessageDef<`${N}Result`, ReplyEnvelope<`${N}Result`, R>>
     : null;
 
-export function defineCommand<N extends string, Req extends Body, R extends ReplyInput>(
+function define<N extends string, Req extends Body, R extends ReplyInput>(
+    kind: CommandKind,
     name: N,
     def: { request: Req; reply: R },
 ): CommandDef<N, EventEnvelope<N, Req>, ResolvedReply<N, R>> {
@@ -113,5 +117,20 @@ export function defineCommand<N extends string, Req extends Body, R extends Repl
         def.reply === null
             ? null
             : { name: `${name}Result`, Schema: buildReplyEnvelope(`${name}Result`, def.reply) };
-    return { name, Request, reply: reply as ResolvedReply<N, R> };
+    return { name, kind, Request, reply: reply as ResolvedReply<N, R> };
+}
+
+export function defineCommand<N extends string, Req extends Body, R extends ReplyInput>(
+    name: N,
+    def: { request: Req; reply: R },
+): CommandDef<N, EventEnvelope<N, Req>, ResolvedReply<N, R>> {
+    return define('command', name, def);
+}
+
+/** Queries are read-only commands */
+export function defineQuery<N extends string, Req extends Body, R extends ReplyInput>(
+    name: N,
+    def: { request: Req; reply: R },
+): CommandDef<N, EventEnvelope<N, Req>, ResolvedReply<N, R>> {
+    return define('query', name, def);
 }

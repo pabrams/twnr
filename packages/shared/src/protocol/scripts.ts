@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, outcomes } from './define.js';
+import { defineCommand, outcomes, defineQuery } from './define.js';
 
 import { Str, StrOrNull } from './common.js';
 
@@ -79,7 +79,7 @@ export const ScriptSchema = z.object({
 });
 export type Script = z.infer<typeof ScriptSchema>;
 
-export const ListScripts = defineCommand('listScripts', {
+export const ListScripts = defineQuery('listScripts', {
     request: {},
     reply: outcomes({
         ok: {
@@ -88,7 +88,7 @@ export const ListScripts = defineCommand('listScripts', {
     }),
 });
 
-export const GetScript = defineCommand('getScript', {
+export const GetScript = defineQuery('getScript', {
     request: {
         name: z
             .string()

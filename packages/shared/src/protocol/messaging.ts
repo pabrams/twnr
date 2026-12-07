@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { GameEventSchema } from '../game-events.js';
 
-import { defineCommand, defineEvent, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes, defineQuery } from './define.js';
 
 import { Int, Bool, Str, StrOrNull, DateString, Id, HailBody } from './common.js';
 
@@ -39,7 +39,7 @@ export const HailReceived = defineEvent('hailReceived', {
     body: Str,
 });
 
-export const ReadMail = defineCommand('readMail', {
+export const ReadMail = defineQuery('readMail', {
     request: {},
     reply: outcomes({
         ok: { memos: z.array(MemoSchema) },
@@ -51,7 +51,7 @@ export const DeleteAllMail = defineCommand('deleteAllMail', {
     reply: null,
 });
 
-export const HailResolve = defineCommand('hailResolve', {
+export const HailResolve = defineQuery('hailResolve', {
     request: {
         name: z.string().trim().min(1),
     },
@@ -81,7 +81,7 @@ export const HailSend = defineCommand('hailSend', {
 });
 
 /** `earliestCreatedAt` null when the universe has no galactic news yet. */
-export const GetNewsRange = defineCommand('getNewsRange', {
+export const GetNewsRange = defineQuery('getNewsRange', {
     request: {},
     reply: outcomes({
         ok: {
@@ -94,7 +94,7 @@ export const GetNewsRange = defineCommand('getNewsRange', {
  * `since` is an ISO timestamp (UTC day boundary). Replies one chunk, oldest
  * first; when `hasMore`, request again with `afterId` = last entry id.
  */
-export const ReadGalacticNews = defineCommand('readGalacticNews', {
+export const ReadGalacticNews = defineQuery('readGalacticNews', {
     request: {
         since: z.iso.datetime(),
         afterId: Id.optional(),

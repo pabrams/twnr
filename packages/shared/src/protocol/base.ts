@@ -2,11 +2,11 @@
 
 import { z } from 'zod';
 
-import { defineCommand, outcomes } from './define.js';
+import { defineCommand, outcomes, defineQuery } from './define.js';
 
 import { Int, Num, Str, PositiveInt, SectorNumber, EncounterArrivalSchema } from './common.js';
 
-export const BaseInfo = defineCommand('baseInfo', {
+export const BaseInfo = defineQuery('baseInfo', {
     request: {},
     reply: outcomes({
         noBase: {
@@ -55,7 +55,7 @@ export const ExitBase = defineCommand('exitBase', {
     }),
 });
 
-export const TreasuryInfo = defineCommand('treasuryInfo', {
+export const TreasuryInfo = defineQuery('treasuryInfo', {
     request: {},
     reply: outcomes({
         ok: {
@@ -81,7 +81,7 @@ export const TreasuryTransfer = defineCommand('treasuryTransfer', {
     }),
 });
 
-export const BwarpInfo = defineCommand('bwarpInfo', {
+export const BwarpInfo = defineQuery('bwarpInfo', {
     request: {},
     reply: outcomes({
         notInstalled: {

@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, outcomes } from './define.js';
+import { defineCommand, outcomes, defineQuery } from './define.js';
 
 import { Int, Num, Bool, Str, NumOrNull, IntOrNull, StrOrNull, HardwareMap } from './common.js';
 
@@ -87,7 +87,7 @@ export const TraderListEntrySchema = z.object({
 
 export type TraderListEntry = z.infer<typeof TraderListEntrySchema>;
 
-export const PlayersOnline = defineCommand('playersOnline', {
+export const PlayersOnline = defineQuery('playersOnline', {
     request: {},
     reply: outcomes({
         ok: {
@@ -96,7 +96,7 @@ export const PlayersOnline = defineCommand('playersOnline', {
     }),
 });
 
-export const StarbaseInfo = defineCommand('starbaseInfo', {
+export const StarbaseInfo = defineQuery('starbaseInfo', {
     request: {},
     reply: outcomes({
         ok: {
@@ -117,7 +117,7 @@ export const StarbaseInfo = defineCommand('starbaseInfo', {
     }),
 });
 
-export const TraderList = defineCommand('traderList', {
+export const TraderList = defineQuery('traderList', {
     request: {},
     reply: outcomes({
         ok: {
@@ -126,7 +126,7 @@ export const TraderList = defineCommand('traderList', {
     }),
 });
 
-export const ShipCatalog = defineCommand('shipCatalog', {
+export const ShipCatalog = defineQuery('shipCatalog', {
     request: {},
     reply: outcomes({
         ok: {
@@ -135,7 +135,7 @@ export const ShipCatalog = defineCommand('shipCatalog', {
     }),
 });
 
-export const PlanetCatalog = defineCommand('planetCatalog', {
+export const PlanetCatalog = defineQuery('planetCatalog', {
     request: {},
     reply: outcomes({
         ok: {
@@ -144,7 +144,7 @@ export const PlanetCatalog = defineCommand('planetCatalog', {
     }),
 });
 
-export const HardwareCatalog = defineCommand('hardwareCatalog', {
+export const HardwareCatalog = defineQuery('hardwareCatalog', {
     request: {},
     reply: outcomes({
         ok: {

@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineEvent, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes, defineQuery } from './define.js';
 
 import {
     Commodity3,
@@ -93,7 +93,7 @@ export const PortInfoSchema = z.object({
 });
 export type PortInfo = z.infer<typeof PortInfoSchema>;
 
-export const PortInfo = defineCommand('portInfo', {
+export const PortInfo = defineQuery('portInfo', {
     request: {
         sectorId: SectorNumber,
     },
@@ -218,7 +218,7 @@ export const HaggleQuit = defineCommand('haggleQuit', {
 });
 
 /** What can be done about a port here: build one, or upgrade the existing one. */
-export const ConstructPortInfo = defineCommand('constructPortInfo', {
+export const ConstructPortInfo = defineQuery('constructPortInfo', {
     request: {},
     reply: outcomes({
         build: {

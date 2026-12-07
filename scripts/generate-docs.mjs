@@ -153,6 +153,7 @@ function buildTableRows() {
         rows.push({
             clientTypeName: `CommandRequest<'${key}'>`,
             clientWire: wire,
+            kind: def.kind,
             handlerFn,
             reply,
             events,
@@ -326,7 +327,7 @@ function renderMappingTable() {
                     : `<code class="fn">${r.handlerFn}</code>`;
             return `      <tr>
         <td><a href="#${r.clientTypeName}">${r.clientTypeName}</a></td>
-        <td><code class="wire">${r.clientWire}</code></td>
+        <td><code class="wire">${r.clientWire}</code>${r.kind === 'query' ? ' <span class="dim">query</span>' : ''}</td>
         <td>${handler}</td>
         <td>${reply}</td>
         <td>${events}</td>

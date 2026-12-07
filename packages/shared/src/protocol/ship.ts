@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineEvent, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes, defineQuery } from './define.js';
 
 import {
     Ownership,
@@ -74,7 +74,7 @@ export const ShipTowReleased = defineEvent('shipTowReleased', {
     sector: Int,
 });
 
-export const ShipInfo = defineCommand('shipInfo', {
+export const ShipInfo = defineQuery('shipInfo', {
     request: {},
     reply: outcomes({
         ok: {
@@ -175,7 +175,7 @@ export const BuyShipTradein = defineCommand('buyShipTradein', {
     }),
 });
 
-export const HardwareStoreInfo = defineCommand('hardwareStoreInfo', {
+export const HardwareStoreInfo = defineQuery('hardwareStoreInfo', {
     request: {},
     reply: outcomes({
         ok: {
@@ -203,7 +203,7 @@ export const BuyHardware = defineCommand('buyHardware', {
     }),
 });
 
-export const ListOwnedShips = defineCommand('listOwnedShips', {
+export const ListOwnedShips = defineQuery('listOwnedShips', {
     request: {},
     reply: outcomes({
         ok: {
@@ -234,7 +234,7 @@ export const ListOwnedShips = defineCommand('listOwnedShips', {
     }),
 });
 
-export const ShipDetail = defineCommand('shipDetail', {
+export const ShipDetail = defineQuery('shipDetail', {
     request: {
         shipId: Id,
     },

@@ -95,7 +95,8 @@ export {
     type ScriptPredicate,
     type ScriptParam,
 } from './scripts.js';
-export { defineCommand, defineEvent, outcomes } from './define.js';
+export { defineCommand, defineQuery, defineEvent, outcomes } from './define.js';
+export type { CommandKind } from './define.js';
 export * from './refusal.js';
 export type { CommandDef, MessageDef, ReplyEnvelope, EventEnvelope } from './define.js';
 

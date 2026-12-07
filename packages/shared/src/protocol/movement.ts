@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineEvent, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes, defineQuery } from './define.js';
 
 import {
     Int,
@@ -148,14 +148,14 @@ export const MoveToPrevious = defineCommand('moveToPrevious', {
     }),
 });
 
-export const SectorDisplay = defineCommand('sectorDisplay', {
+export const SectorDisplay = defineQuery('sectorDisplay', {
     request: {},
     reply: outcomes({
         ok: SectorDisplayDataSchema,
     }),
 });
 
-export const WarpsOut = defineCommand('warpsOut', {
+export const WarpsOut = defineQuery('warpsOut', {
     request: {
         id: SectorNumber,
     },
@@ -167,7 +167,7 @@ export const WarpsOut = defineCommand('warpsOut', {
     }),
 });
 
-export const ShortestPath = defineCommand('shortestPath', {
+export const ShortestPath = defineQuery('shortestPath', {
     request: {
         from: SectorNumber,
         to: SectorNumber,
@@ -211,7 +211,7 @@ export const SetJumpPreference = defineCommand('setJumpPreference', {
 });
 
 // Dimensions and center are floats in world units, not sector ints.
-export const Neighborhood = defineCommand('neighborhood', {
+export const Neighborhood = defineQuery('neighborhood', {
     request: {
         halfWidthWorld: z.number(),
         halfHeightWorld: z.number(),
@@ -228,7 +228,7 @@ export const Neighborhood = defineCommand('neighborhood', {
     }),
 });
 
-export const VisitedSectors = defineCommand('visitedSectors', {
+export const VisitedSectors = defineQuery('visitedSectors', {
     request: {},
     reply: outcomes({
         ok: {

@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineEvent, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes, defineQuery } from './define.js';
 
 import {
     Ownership,
@@ -85,7 +85,7 @@ export const SectorDefensesChanged = defineEvent('sectorDefensesChanged', {
     change: z.enum(['deployed', 'collectedSome', 'collectedAll']),
 });
 
-export const AttackTargets = defineCommand('attackTargets', {
+export const AttackTargets = defineQuery('attackTargets', {
     request: {},
     reply: outcomes({
         ok: {
@@ -135,7 +135,7 @@ export const AttackShip = defineCommand('attackShip', {
     }),
 });
 
-export const DeployDronesInfo = defineCommand('deployDronesInfo', {
+export const DeployDronesInfo = defineQuery('deployDronesInfo', {
     request: {},
     reply: outcomes({
         ok: {
@@ -214,7 +214,7 @@ export const RetreatFromDrones = defineCommand('retreatFromDrones', {
     }),
 });
 
-export const ListDeployedDrones = defineCommand('listDeployedDrones', {
+export const ListDeployedDrones = defineQuery('listDeployedDrones', {
     request: {},
     reply: outcomes({
         ok: {
@@ -230,7 +230,7 @@ export const ListDeployedDrones = defineCommand('listDeployedDrones', {
     }),
 });
 
-export const DeployMineInfo = defineCommand('deployMineInfo', {
+export const DeployMineInfo = defineQuery('deployMineInfo', {
     request: {
         mineType: MineTypeSchema,
     },
@@ -259,7 +259,7 @@ export const DeployMine = defineCommand('deployMine', {
     }),
 });
 
-export const ListDeployedMines = defineCommand('listDeployedMines', {
+export const ListDeployedMines = defineQuery('listDeployedMines', {
     request: {},
     reply: outcomes({
         ok: {
@@ -268,7 +268,7 @@ export const ListDeployedMines = defineCommand('listDeployedMines', {
     }),
 });
 
-export const TrackSeekerMines = defineCommand('trackSeekerMines', {
+export const TrackSeekerMines = defineQuery('trackSeekerMines', {
     request: {},
     reply: outcomes({
         ok: {

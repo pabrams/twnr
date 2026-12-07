@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineEvent, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes, defineQuery } from './define.js';
 
 import {
     Commodity3,
@@ -101,7 +101,7 @@ export const PlanetCollisionReported = defineEvent('planetCollisionReported', {
 });
 
 /** On Earth's sector the only planet is Earth, so the server lands the player straight away. */
-export const SectorPlanets = defineCommand('sectorPlanets', {
+export const SectorPlanets = defineQuery('sectorPlanets', {
     request: {},
     reply: outcomes({
         list: {
@@ -128,7 +128,7 @@ export const LandOnPlanet = defineCommand('landOnPlanet', {
     }),
 });
 
-export const PlanetDisplay = defineCommand('planetDisplay', {
+export const PlanetDisplay = defineQuery('planetDisplay', {
     request: {},
     reply: outcomes({
         ok: PlanetDisplayDataSchema,
@@ -157,7 +157,7 @@ export const DestroyPlanet = defineCommand('destroyPlanet', {
     }),
 });
 
-export const TerraformInfo = defineCommand('terraformInfo', {
+export const TerraformInfo = defineQuery('terraformInfo', {
     request: {},
     reply: outcomes({
         ok: {
@@ -278,7 +278,7 @@ export const ChangePopulation = defineCommand('changePopulation', {
     }),
 });
 
-export const ListPlanets = defineCommand('listPlanets', {
+export const ListPlanets = defineQuery('listPlanets', {
     request: {},
     reply: outcomes({
         ok: {

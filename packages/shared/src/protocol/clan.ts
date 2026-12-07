@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, defineEvent, outcomes } from './define.js';
+import { defineCommand, defineEvent, outcomes, defineQuery } from './define.js';
 
 import {
     Int,
@@ -110,7 +110,7 @@ export const ClanLeave = defineCommand('clanLeave', {
     }),
 });
 
-export const ClanList = defineCommand('clanList', {
+export const ClanList = defineQuery('clanList', {
     request: {},
     reply: outcomes({
         ok: {
@@ -120,7 +120,7 @@ export const ClanList = defineCommand('clanList', {
     }),
 });
 
-export const ClanInfo = defineCommand('clanInfo', {
+export const ClanInfo = defineQuery('clanInfo', {
     request: {},
     reply: outcomes({
         ok: {
@@ -194,7 +194,7 @@ export const ClanDropMember = defineCommand('clanDropMember', {
     }),
 });
 
-export const ClanmateLocations = defineCommand('clanmateLocations', {
+export const ClanmateLocations = defineQuery('clanmateLocations', {
     request: {},
     reply: outcomes({
         ok: {

@@ -8,7 +8,13 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { connectDB, pool } from './db/index.js';
 import { createRoutes } from './routes/index.js';
 import * as auth from './auth/index.js';
-import { ClientEnvelopeSchema, devServerPort, Events } from '@twnr/shared';
+import {
+    ClientEnvelopeSchema,
+    Commands,
+    commandNameByType,
+    devServerPort,
+    Events,
+} from '@twnr/shared';
 import { worktreeRoot } from './db/pool.js';
 import type { AuthTokenPayload, ClientEnvelope, ServerEnvelope } from '@twnr/shared';
 import { shipConfigs } from './ship-config.js';
@@ -297,6 +303,7 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
                     universeId,
                     { type: '<invalid json>' },
                     'rejected',
+                    'Invalid JSON',
                 ).catch((err) => console.error('Command log error:', err));
                 return;
             }
@@ -310,14 +317,11 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
                 const tag = typeof tagRaw === 'string' ? tagRaw : '<unknown>';
                 const first = parsed.error.issues[0];
                 const where = first?.path.join('.') || '<root>';
-                sendProtocolError(
-                    playerId,
-                    'rejected',
-                    `Invalid envelope (${tag}): ${where} — ${first?.message}`,
-                );
+                const detail = `Invalid envelope (${tag}): ${where} — ${first?.message}`;
+                sendProtocolError(playerId, 'rejected', detail);
                 const rejected =
                     raw && typeof raw === 'object' ? { ...raw, type: tag } : { type: tag };
-                logPlayerCommand(playerId, universeId, rejected, 'rejected').catch((err) =>
+                logPlayerCommand(playerId, universeId, rejected, 'rejected', detail).catch((err) =>
                     console.error('Command log error:', err),
                 );
                 return;
@@ -325,19 +329,25 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
             const data: ClientEnvelope = parsed.data;
 
             let outcome: string;
+            let error: string | null = null;
             try {
                 outcome = await routeMessage(playerId, data);
             } catch (err) {
                 console.error('Message handler error:', err);
                 sendProtocolError(playerId, 'exception', 'Internal server error');
                 outcome = 'exception';
+                error = err instanceof Error ? err.message : String(err);
             }
 
             sendStatsSnapshot(playerId).catch((err) => console.error('Stats snapshot error:', err));
 
-            logPlayerCommand(playerId, universeId, data, outcome).catch((err) =>
-                console.error('Command log error:', err),
-            );
+            const commandName = commandNameByType.get(data.type);
+            const isQuery = commandName !== undefined && Commands[commandName].kind === 'query';
+            if (!isQuery || outcome === 'exception') {
+                logPlayerCommand(playerId, universeId, data, outcome, error).catch((err) =>
+                    console.error('Command log error:', err),
+                );
+            }
         });
 
         ws.on('close', () => {

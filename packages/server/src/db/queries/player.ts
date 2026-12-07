@@ -451,12 +451,20 @@ export async function logPlayerCommand(
     universeId: number,
     command: LoggedCommand,
     outcome: string,
+    error: string | null = null,
     db: Queryable = pool,
 ): Promise<void> {
     await db.query(
-        `INSERT INTO command_log (player_id, universe_id, command_type, payload, outcome)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [playerId, universeId, command.type, JSON.stringify(redactCommand(command)), outcome],
+        `INSERT INTO command_log (player_id, universe_id, command_type, payload, outcome, error)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+            playerId,
+            universeId,
+            command.type,
+            JSON.stringify(redactCommand(command)),
+            outcome,
+            error,
+        ],
     );
 }
 

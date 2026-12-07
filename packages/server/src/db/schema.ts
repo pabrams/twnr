@@ -610,6 +610,7 @@ export const connectDB = async (): Promise<void> => {
           CHECK (NOT (owner_player_id IS NOT NULL AND owner_clan_id IS NOT NULL))
       );
 
+      -- Mutating commands only; queries (kind 'query') are not logged unless they crash.
       CREATE TABLE IF NOT EXISTS command_log (
         id BIGSERIAL PRIMARY KEY,
         player_id INTEGER REFERENCES players(id) ON DELETE SET NULL,
@@ -617,6 +618,7 @@ export const connectDB = async (): Promise<void> => {
         command_type VARCHAR(100) NOT NULL,
         payload JSONB,
         outcome VARCHAR(32) NOT NULL,
+        error TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
 
