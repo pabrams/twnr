@@ -1,6 +1,6 @@
 {
     "name": "wanderer",
-    "description": "Warp to a random adjacent sector, forever (ends when out of turns).",
+    "description": "Warp to a random adjacent sector, forever (retreats from drones, ends when out of turns).",
     "echoSends": false,
     "init": [{ "send": "sectorDisplay" }],
     "triggers": [
@@ -10,11 +10,41 @@
             "capture": { "next": "warps.?.sector" },
             "do": [
                 { "print": "Warping to {next}" },
-                { "send": "move", "args": { "targetSector": "{next}" } },
+                { "send": "move", "args": { "sector": "{next}" } },
                 { "waitFor": "moveResult", "timeoutMs": 15000 },
                 { "delay": 1000 },
                 { "send": "sectorDisplay" }
             ]
+        },
+        {
+            "on": "moveResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "inEncounter" }
+            ],
+            "do": [
+                { "print": "Hostile drones here, retreating" },
+                { "send": "retreatFromDrones" },
+                { "waitFor": "retreatFromDronesResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "moveResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "encounterOver" }
+            ],
+            "do": [{ "delay": 1000 }, { "send": "sectorDisplay" }]
+        },
+        {
+            "on": "moveResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "insufficientTurns" }
+            ],
+            "do": [{ "print": "Out of turns" }, { "stop": true }]
         }
     ]
 }

@@ -61,7 +61,7 @@ export const ScriptStepSchema: z.ZodType<ScriptStep> = z.lazy(() =>
     ]),
 );
 
-export const ScriptTriggerSchema = z.object({
+export const ScriptEnvelopeTriggerSchema = z.object({
     /** Wire type of the envelope that arms this trigger. */
     on: z.string(),
     when: z.array(ScriptPredicateSchema).optional(),
@@ -69,6 +69,15 @@ export const ScriptTriggerSchema = z.object({
     capture: z.record(z.string(), z.string()).optional(),
     do: z.array(ScriptStepSchema).min(1),
 });
+export type ScriptEnvelopeTrigger = z.infer<typeof ScriptEnvelopeTriggerSchema>;
+
+export const ScriptTimerTriggerSchema = z.object({
+    everyMs: z.number().int().positive(),
+    do: z.array(ScriptStepSchema).min(1),
+});
+export type ScriptTimerTrigger = z.infer<typeof ScriptTimerTriggerSchema>;
+
+export const ScriptTriggerSchema = z.union([ScriptEnvelopeTriggerSchema, ScriptTimerTriggerSchema]);
 export type ScriptTrigger = z.infer<typeof ScriptTriggerSchema>;
 
 export const ScriptSchema = z.object({

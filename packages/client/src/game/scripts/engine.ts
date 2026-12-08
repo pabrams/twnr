@@ -39,6 +39,8 @@ function renderEvent(ev: ScriptEvent): string {
             return render(SCRIPT.badCommand, { name, command: ev.command });
         case 'timedOut':
             return render(SCRIPT.timedOut, { name, type: ev.waitType });
+        case 'refused':
+            return render(SCRIPT.refused, { name, type: ev.replyType, reason: ev.reason });
     }
 }
 

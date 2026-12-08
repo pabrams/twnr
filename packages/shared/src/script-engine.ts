@@ -1,5 +1,10 @@
 // Client-agnostic script engine: observes server envelopes, fires triggers, runs steps.
 // Presentation goes through ScriptHost.print as semantic events; the host owns wording and color.
+//
+// Refusal policy: a refusal that lands on a waitFor aborts the running sequence and is
+// offered to the script's triggers, so scripts can react per reason; if no trigger claims
+// it, the script stops. Hosts that own the connection (bots) also stop on unclaimed
+// refusals outside a waitFor, since every refusal there is the script's own doing.
 
 import { Commands } from './protocol/index.js';
 import type {
@@ -18,17 +23,26 @@ export type ScriptEvent = { script: string } & (
     | { kind: 'sending'; command: string; args: Record<string, unknown> }
     | { kind: 'badCommand'; command: string }
     | { kind: 'timedOut'; waitType: string }
+    | { kind: 'refused'; replyType: string; reason: string }
 );
 
 export type ScriptHost = {
     send: (msg: ClientEnvelope) => void;
     print: (event: ScriptEvent) => void;
+    /** The script is this connection's only command sender (e.g. a bot). */
+    ownsConnection?: boolean;
 };
+
+type WaitResult =
+    | { got: ServerEnvelope }
+    | { refused: ServerEnvelope }
+    | { timedOut: true }
+    | { cancelled: true };
 
 type Waiter = {
     type: string;
     when?: ScriptPredicate[];
-    resolve: (msg: ServerEnvelope | null) => void;
+    resolve: (result: WaitResult) => void;
     timer: ReturnType<typeof setTimeout>;
 };
 
@@ -39,6 +53,9 @@ export type ActiveScript = {
     busy: boolean;
     stopped: boolean;
     waiter: Waiter | null;
+    timers: ReturnType<typeof setInterval>[];
+    /** A refusal cancels the running steps; it's held here until they return, then triggers may react to it. */
+    pendingRefusal: ServerEnvelope | null;
 };
 
 export type ScriptsState = { active: ActiveScript | null };
@@ -99,6 +116,16 @@ function capture(
     for (const [name, path] of Object.entries(spec)) vars[name] = getField(msg, path);
 }
 
+function refusalReason(msg: ServerEnvelope): string {
+    const reason = (msg as { reason?: unknown }).reason;
+    return typeof reason === 'string' ? reason : 'unknown';
+}
+
+function clearTimers(active: ActiveScript): void {
+    for (const timer of active.timers) clearInterval(timer);
+    active.timers = [];
+}
+
 export function startScript(
     host: ScriptHost,
     state: ScriptsState,
@@ -111,26 +138,31 @@ export function startScript(
         busy: false,
         stopped: false,
         waiter: null,
+        timers: [],
+        pendingRefusal: null,
     };
     state.active = active;
     host.print({ script: def.name, kind: 'armed' });
-    if (def.init && def.init.length > 0) {
-        active.busy = true;
-        void runSteps(host, state, active, def.init)
-            .catch(() => stopScript(host, state))
-            .finally(() => {
-                active.busy = false;
-            });
+    for (const trigger of def.triggers) {
+        if (!('everyMs' in trigger)) continue;
+        active.timers.push(
+            setInterval(() => {
+                if (active.stopped || active.busy) return;
+                runBody(host, state, active, trigger.do);
+            }, trigger.everyMs),
+        );
     }
+    if (def.init && def.init.length > 0) runBody(host, state, active, def.init);
 }
 
 export function stopScript(host: ScriptHost, state: ScriptsState): void {
     const active = state.active;
     if (!active) return;
     active.stopped = true;
+    clearTimers(active);
     if (active.waiter) {
         clearTimeout(active.waiter.timer);
-        active.waiter.resolve(null);
+        active.waiter.resolve({ cancelled: true });
         active.waiter = null;
     }
     state.active = null;
@@ -151,30 +183,73 @@ export function scriptsOnEnvelope(
         if ('outcome' in msg && msg.outcome === 'refused') {
             clearTimeout(waiter.timer);
             active.waiter = null;
-            waiter.resolve(null);
+            host.print({
+                script: active.def.name,
+                kind: 'refused',
+                replyType: msg.type,
+                reason: refusalReason(msg),
+            });
+            waiter.resolve({ refused: msg });
             return;
         }
         if (!waiter.when || matches(msg, waiter.when, active.vars)) {
             clearTimeout(waiter.timer);
             active.waiter = null;
-            waiter.resolve(msg);
+            waiter.resolve({ got: msg });
             return;
         }
     }
 
     if (active.busy) return;
+    if (dispatchTriggers(host, state, active, msg)) return;
+    if (host.ownsConnection && 'outcome' in msg && msg.outcome === 'refused') {
+        host.print({
+            script: active.def.name,
+            kind: 'refused',
+            replyType: msg.type,
+            reason: refusalReason(msg),
+        });
+        stopScript(host, state);
+    }
+}
+
+function dispatchTriggers(
+    host: ScriptHost,
+    state: ScriptsState,
+    active: ActiveScript,
+    msg: ServerEnvelope,
+): boolean {
     for (const trigger of active.def.triggers) {
+        if (!('on' in trigger)) continue;
         if (msg.type !== trigger.on) continue;
         if (trigger.when && !matches(msg, trigger.when, active.vars)) continue;
         capture(msg, trigger.capture, active.vars);
-        active.busy = true;
-        void runSteps(host, state, active, trigger.do)
-            .catch(() => stopScript(host, state))
-            .finally(() => {
-                active.busy = false;
-            });
-        return;
+        runBody(host, state, active, trigger.do);
+        return true;
     }
+    return false;
+}
+
+function runBody(
+    host: ScriptHost,
+    state: ScriptsState,
+    active: ActiveScript,
+    steps: ScriptStep[],
+): void {
+    active.busy = true;
+    void runSteps(host, state, active, steps)
+        .catch(() => {
+            stopScript(host, state);
+            return 'done' as const;
+        })
+        .then((result) => {
+            active.busy = false;
+            if (result !== 'abort') return;
+            const msg = active.pendingRefusal;
+            active.pendingRefusal = null;
+            if (!msg || active.stopped) return;
+            if (!dispatchTriggers(host, state, active, msg)) stopScript(host, state);
+        });
 }
 
 async function runSteps(
@@ -182,10 +257,10 @@ async function runSteps(
     state: ScriptsState,
     active: ActiveScript,
     steps: ScriptStep[],
-): Promise<void> {
+): Promise<'done' | 'abort'> {
     const name = active.def.name;
     for (const step of steps) {
-        if (active.stopped) return;
+        if (active.stopped) return 'done';
         if ('print' in step) {
             host.print({
                 script: name,
@@ -196,7 +271,7 @@ async function runSteps(
             if (!COMMAND_WIRE_TYPES.has(step.send)) {
                 host.print({ script: name, kind: 'badCommand', command: step.send });
                 stopScript(host, state);
-                return;
+                return 'done';
             }
             const args: Record<string, unknown> = {};
             for (const [key, value] of Object.entries(step.args ?? {})) {
@@ -207,7 +282,7 @@ async function runSteps(
             }
             host.send({ type: step.send, ...args } as ClientEnvelope);
         } else if ('waitFor' in step) {
-            const msg = await new Promise<ServerEnvelope | null>((resolve) => {
+            const result = await new Promise<WaitResult>((resolve) => {
                 active.waiter = {
                     type: step.waitFor,
                     when: step.when,
@@ -215,30 +290,36 @@ async function runSteps(
                     timer: setTimeout(() => {
                         if (active.waiter?.resolve === resolve) active.waiter = null;
                         host.print({ script: name, kind: 'timedOut', waitType: step.waitFor });
-                        resolve(null);
+                        resolve({ timedOut: true });
                     }, step.timeoutMs ?? 10_000),
                 };
             });
-            if (active.stopped) return;
-            if (msg === null) {
+            if (active.stopped || 'cancelled' in result) return 'done';
+            if ('timedOut' in result) {
                 stopScript(host, state);
-                return;
+                return 'done';
             }
-            capture(msg, step.capture, active.vars);
+            if ('refused' in result) {
+                active.pendingRefusal = result.refused;
+                return 'abort';
+            }
+            capture(result.got, step.capture, active.vars);
         } else if ('delay' in step) {
             const ms = Number(subst(step.delay, active.vars));
             await new Promise((resolve) => setTimeout(resolve, ms));
         } else if ('repeat' in step) {
             const times = Number(subst(step.repeat, active.vars));
             for (let i = 0; i < times; i++) {
-                if (active.stopped) return;
-                await runSteps(host, state, active, step.do);
+                if (active.stopped) return 'done';
+                if ((await runSteps(host, state, active, step.do)) === 'abort') return 'abort';
             }
         } else if ('stop' in step) {
             host.print({ script: name, kind: 'finished' });
             active.stopped = true;
+            clearTimers(active);
             state.active = null;
-            return;
+            return 'done';
         }
     }
+    return 'done';
 }

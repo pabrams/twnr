@@ -34,6 +34,8 @@ function formatEvent(ev: ScriptEvent): string {
             return `[${ev.script}] unknown command "${ev.command}"`;
         case 'timedOut':
             return `[${ev.script}] timed out waiting for ${ev.waitType}`;
+        case 'refused':
+            return `[${ev.script}] ${ev.replyType} refused: ${ev.reason}`;
     }
 }
 
@@ -72,6 +74,8 @@ export async function runBot(
     let phase: 'connecting' | 'fetching' | 'running' = 'connecting';
 
     const host: ScriptHost = {
+        // The bot is the connection's only sender: unclaimed refusals stop instead of stall
+        ownsConnection: true,
         send: (msg) => {
             if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
         },
