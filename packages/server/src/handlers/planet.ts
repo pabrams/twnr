@@ -615,6 +615,9 @@ export async function serveTakeCommodity(
         client: PoolClient,
         abort: Abort<CommandResult<'TakeCommodity'>>,
     ) => {
+        await settlePlanetProduction(onPlanetId, client);
+        await settlePlanetColonistGrowth(onPlanetId, client);
+
         const available = await getPlanetCommodityForUpdate(onPlanetId, col, client);
         if (available === undefined) {
             throw abort(commandRefusal('planetGone'));
@@ -685,6 +688,9 @@ export async function serveLeaveCommodity(
         client: PoolClient,
         abort: Abort<CommandResult<'LeaveCommodity'>>,
     ) => {
+        await settlePlanetProduction(onPlanetId, client);
+        await settlePlanetColonistGrowth(onPlanetId, client);
+
         let onShip: number;
         if (col === 'drones') {
             const droneState = await getShipDronesAndMaxForUpdate(playerId, client);
