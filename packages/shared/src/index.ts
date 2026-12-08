@@ -8,6 +8,7 @@ export * from './port-pricing.js';
 export * from './port-construction.js';
 export * from './port-haggle.js';
 export * from './hold-pricing.js';
+export * from './script-engine.js';
 export { universeConfig } from './universe-config.js';
 export { globalConstants } from './global-constants.js';
 export { devServerPort } from './dev-port.js';
