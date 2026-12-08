@@ -36,6 +36,7 @@ export type ScriptStep =
       }
     | { repeat: number | string; do: ScriptStep[] }
     | { print: string }
+    | { delay: number | string }
     | { stop: true };
 
 export const ScriptStepSchema: z.ZodType<ScriptStep> = z.lazy(() =>
@@ -55,6 +56,7 @@ export const ScriptStepSchema: z.ZodType<ScriptStep> = z.lazy(() =>
             do: z.array(ScriptStepSchema),
         }),
         z.object({ print: z.string() }),
+        z.object({ delay: z.union([z.number(), z.string()]) }),
         z.object({ stop: z.literal(true) }),
     ]),
 );
@@ -63,7 +65,7 @@ export const ScriptTriggerSchema = z.object({
     /** Wire type of the envelope that arms this trigger. */
     on: z.string(),
     when: z.array(ScriptPredicateSchema).optional(),
-    /** var name -> dot path into the triggering envelope. */
+    /** var name -> dot path into the triggering envelope; a `?` segment picks a random array element. */
     capture: z.record(z.string(), z.string()).optional(),
     do: z.array(ScriptStepSchema).min(1),
 });
@@ -75,6 +77,7 @@ export const ScriptSchema = z.object({
     /** false silences the automatic "-> command (args)" echo; print steps still show. */
     echoSends: z.boolean().optional(),
     params: z.array(ScriptParamSchema).optional(),
+    init: z.array(ScriptStepSchema).optional(),
     triggers: z.array(ScriptTriggerSchema).min(1),
 });
 export type Script = z.infer<typeof ScriptSchema>;

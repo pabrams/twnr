@@ -1,0 +1,20 @@
+{
+    "name": "wanderer",
+    "description": "Warp to a random adjacent sector, forever (ends when out of turns).",
+    "echoSends": false,
+    "init": [{ "send": "sectorDisplay" }],
+    "triggers": [
+        {
+            "on": "sectorDisplayResult",
+            "when": [{ "field": "outcome", "eq": "ok" }],
+            "capture": { "next": "warps.?.sector" },
+            "do": [
+                { "print": "Warping to {next}" },
+                { "send": "move", "args": { "targetSector": "{next}" } },
+                { "waitFor": "moveResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        }
+    ]
+}

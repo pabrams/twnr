@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { devServerPort } from '@twnr/shared';
 import { loginGuest, login, register } from './auth.js';
 import { connect } from './connect.js';
+import { runBot } from './bot.js';
 import { loadSession, clearSession } from './session.js';
 import { listCommands, showCommand } from './meta.js';
 
@@ -30,6 +31,9 @@ usage:
   twnr register --name N --email E --password P [--host URL]
   twnr login --email E --password P [--host URL]
   twnr connect [--universe N] [--drain-ms N] [--debug] [--pretty]
+  twnr bot --script NAME [--universe N] [--param k=v ...] [--debug]
+                           run a server-library script headlessly until
+                           it finishes or stops (see listScripts)
   twnr commands [<name>]   list wire message types for 'connect';
                            with <name>, show that message's payload schema
   twnr whoami
@@ -134,6 +138,37 @@ async function main(): Promise<void> {
             drainMs,
             debug: values.debug,
             pretty: values.pretty,
+        });
+        process.exit(exitCode);
+    }
+
+    if (cmd === 'bot') {
+        const { values } = parseArgs({
+            args: rest,
+            options: {
+                universe: { type: 'string' },
+                script: { type: 'string' },
+                param: { type: 'string', multiple: true },
+                debug: { type: 'boolean' },
+            },
+        });
+        if (!values.script) die('--script NAME is required');
+        const session = loadSession();
+        if (!session) die('No session — run `twnr guest` or `twnr login` first.');
+        const universeId =
+            values.universe !== undefined ? parseInt(values.universe, 10) : session.universeId;
+        if (universeId === undefined || isNaN(universeId)) {
+            die('--universe N is required (no universeId in session)');
+        }
+        const params: Record<string, string> = {};
+        for (const pair of values.param ?? []) {
+            const eq = pair.indexOf('=');
+            if (eq <= 0) die(`bad --param "${pair}" (expected k=v)`);
+            params[pair.slice(0, eq)] = pair.slice(eq + 1);
+        }
+        const exitCode = await runBot(session, universeId, values.script, {
+            params,
+            debug: values.debug,
         });
         process.exit(exitCode);
     }

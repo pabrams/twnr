@@ -47,10 +47,16 @@ const COMMAND_WIRE_TYPES: ReadonlySet<string> = new Set(
     Object.values(Commands).map((def) => def.name),
 );
 
+/** A `?` segment picks a random element of an array. */
 function getField(msg: unknown, path: string): unknown {
     let value: unknown = msg;
     for (const part of path.split('.')) {
         if (value === null || typeof value !== 'object') return undefined;
+        if (part === '?') {
+            if (!Array.isArray(value) || value.length === 0) return undefined;
+            value = value[Math.floor(Math.random() * value.length)];
+            continue;
+        }
         value = (value as Record<string, unknown>)[part];
     }
     return value;
@@ -99,8 +105,23 @@ export function startScript(
     def: Script,
     params: Record<string, unknown>,
 ): void {
-    state.active = { def, vars: { ...params }, busy: false, stopped: false, waiter: null };
+    const active: ActiveScript = {
+        def,
+        vars: { ...params },
+        busy: false,
+        stopped: false,
+        waiter: null,
+    };
+    state.active = active;
     host.print({ script: def.name, kind: 'armed' });
+    if (def.init && def.init.length > 0) {
+        active.busy = true;
+        void runSteps(host, state, active, def.init)
+            .catch(() => stopScript(host, state))
+            .finally(() => {
+                active.busy = false;
+            });
+    }
 }
 
 export function stopScript(host: ScriptHost, state: ScriptsState): void {
@@ -204,6 +225,9 @@ async function runSteps(
                 return;
             }
             capture(msg, step.capture, active.vars);
+        } else if ('delay' in step) {
+            const ms = Number(subst(step.delay, active.vars));
+            await new Promise((resolve) => setTimeout(resolve, ms));
         } else if ('repeat' in step) {
             const times = Number(subst(step.repeat, active.vars));
             for (let i = 0; i < times; i++) {

@@ -40,10 +40,10 @@ function handleMeta(line: string, ws: WebSocket, write: (s: string) => void): vo
     }
 }
 
-const AUTH_COOKIE_NAME = 'twnr_auth';
+export const AUTH_COOKIE_NAME = 'twnr_auth';
 const PROMPT = 'twnr> ';
 
-function toWsUrl(host: string, universeId: number): string {
+export function toWsUrl(host: string, universeId: number): string {
     const u = new URL(host);
     u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
     u.pathname = '/ws';
@@ -85,10 +85,8 @@ export async function connect(
         let stdinClosed = false;
         let serverReady = false;
         let drainTimer: NodeJS.Timeout | null = null;
-        // The server attaches its message listener only after async setup and `ws` doesn't buffer — hold sends until the first server frame.
         const pendingSends: string[] = [];
 
-        // The server's sendEnvelope no-ops on a non-OPEN socket — closing right at stdin EOF would eat in-flight replies.
         const armDrainTimer = (): void => {
             if (drainTimer) clearTimeout(drainTimer);
             drainTimer = setTimeout(() => {
