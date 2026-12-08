@@ -1,7 +1,7 @@
 import { Commands, Menu, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
-import { COMMON, PLANET } from '../messages/index.js';
+import { PLANET } from '../messages/index.js';
 import { showSectorDisplay, type DisplayCtx } from '../display.js';
 import { showEarthMenu, type DisplayPlanetCtx } from '../display-planet.js';
 import { type DisplayStarbaseCtx } from '../display-starbase.js';
@@ -13,6 +13,7 @@ import {
     fmtCompact,
     refreshMinimap,
     renderAttributeChange,
+    shipDestroyedLine,
     type RefreshMinimapCtx,
 } from './utils.js';
 import { padStartVisible } from '../display-utils.js';
@@ -480,7 +481,7 @@ export const bwarpBeam: ReplyHandler<'BwarpBeam'> = (ctx, msg) => {
         return;
     }
     if (msg.outcome === 'destroyed') {
-        ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
+        ctx.io.term.writeln(shipDestroyedLine(msg.cause));
         return;
     }
     if (msg.outcome === 'encounter') {

@@ -159,7 +159,7 @@ export async function serveBuyHolds(
         },
         (result) => {
             if (result.turnsUsed) {
-                notifyTurnChange(playerId, result.turnsUsed, 'buying cargo holds');
+                notifyTurnChange(playerId, result.turnsUsed, 'buyingHolds');
             }
             return {
                 outcome: 'ok',

@@ -1,12 +1,12 @@
 import { Events } from '@twnr/shared';
-import type { ServerEnvelope } from '@twnr/shared';
+import type { ServerEnvelope, TurnReason } from '@twnr/shared';
 import { sendEnvelope } from '../state/messaging.js';
 import { insertMemo, insertSystemMemo } from '../db/queries/message.js';
 
 export type NotifySender =
     { kind: 'player'; playerId: number; displayName: string } | { kind: 'system'; label: string };
 
-export function notifyTurnChange(playerId: number, turnsDelta: number, reason: string): void {
+export function notifyTurnChange(playerId: number, turnsDelta: number, reason: TurnReason): void {
     if (turnsDelta === 0) return;
     if (reason === 'warping') return;
     void sendEnvelope(playerId, {

@@ -191,7 +191,7 @@ export async function serveHaggleCounter(
         } catch (err) {
             console.error('Haggle reject turn deduction failed', err);
         }
-        if (turnsUsed) notifyTurnChange(playerId, turnsUsed, 'rejected haggle');
+        if (turnsUsed) notifyTurnChange(playerId, turnsUsed, 'rejectedHaggle');
         return {
             outcome: 'rejected',
             ...(turnsUsed !== undefined ? { turnsUsed } : {}),

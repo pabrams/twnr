@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { defineCommand, outcomes, defineQuery } from './define.js';
+import { outcomes, defineQuery } from './define.js';
 
 import { Int, Num, Bool, Str, NumOrNull, IntOrNull, StrOrNull, HardwareMap } from './common.js';
 

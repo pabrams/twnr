@@ -12,6 +12,7 @@ import {
     PORT,
     STARBASE,
     TOW,
+    TURN_REASON_LABELS,
 } from '../messages/index.js';
 import { type DisplayCtx } from '../display.js';
 import { type DisplayPortCtx } from '../display-port.js';
@@ -134,7 +135,7 @@ export const turnsAdjusted: EventHandler<'TurnsAdjusted', LifecycleContext> = (c
     ctx.io.term.writeln(
         render(msg.delta > 0 ? COMMON.turnsDeducted : COMMON.turnsGranted, {
             count: Math.abs(msg.delta),
-            reason: msg.reason,
+            reason: TURN_REASON_LABELS[msg.reason],
         }),
     );
 };

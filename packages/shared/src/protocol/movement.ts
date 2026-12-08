@@ -16,6 +16,7 @@ import {
     SectorDisplayDataSchema,
     EncounterArrivalSchema,
     SectorNumber,
+    DestroyedCauseSchema,
 } from './common.js';
 
 export const TowedAlongSchema = z.object({
@@ -134,7 +135,7 @@ export const Move = defineCommand('move', {
         },
         noShip: {},
         destroyed: {
-            reason: Str,
+            cause: DestroyedCauseSchema,
         },
     }),
 });
@@ -195,7 +196,7 @@ export const HyperspaceJump = defineCommand('hyperspaceJump', {
             fuelUsed: Num,
             turnsUsed: Num,
         }),
-        destroyed: { reason: Str },
+        destroyed: { cause: DestroyedCauseSchema },
     }),
 });
 

@@ -35,6 +35,8 @@ function payloadLine(payload: MailPayload): string | null {
             return render(TOW.towAttachedAlert, { name: p.towingName });
         case 'towReleased':
             return render(TOW.towReleasedAlert, { name: p.towedName });
+        case 'clanMembershipChanged':
+            return render(CLAN.droppedFromClan, { clan: p.clanName, name: p.byName });
         case 'clanTransferReceived': {
             const kind = p.kind as string;
             const label =

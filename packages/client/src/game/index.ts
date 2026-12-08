@@ -7,7 +7,8 @@ import { setupInput } from './input.js';
 import { createMinimap } from './minimap.js';
 import { createStatsPanel } from './stats-panel.js';
 import { render } from './renderer.js';
-import { NOTIFY } from './messages/index.js';
+import { CLOSE_REASON_LABELS, NOTIFY } from './messages/index.js';
+import { formatDuration } from './handlers/utils.js';
 import { MENU_REGISTRY, MENU_PROMPTS } from './menu-registry.js';
 import { registerMenu } from './routines/index.js';
 import type { MenuName } from '@twnr/shared';
@@ -201,6 +202,14 @@ export function startGame(universeId: number, termDiv: HTMLElement, onDisconnect
         },
     };
 
+    function closeReasonLabel(raw: string): string {
+        if (raw.startsWith('respawnWait:')) {
+            const seconds = Number(raw.slice('respawnWait:'.length));
+            return render(NOTIFY.respawnWait, { duration: formatDuration(seconds) });
+        }
+        return (CLOSE_REASON_LABELS as Record<string, string>)[raw] ?? raw;
+    }
+
     function onClose(info: { code: number; reason: string }): void {
         ctx.connection.disconnected = true;
         if (ctx.input.pendingResolver) {
@@ -221,7 +230,9 @@ export function startGame(universeId: number, termDiv: HTMLElement, onDisconnect
             term.writeln(render(NOTIFY.deletingGuest, { name: ctx.player.name }));
         }
         if (info.reason) {
-            term.writeln(render(NOTIFY.connectionDropped, { reason: info.reason }));
+            term.writeln(
+                render(NOTIFY.connectionDropped, { reason: closeReasonLabel(info.reason) }),
+            );
         } else {
             term.writeln(render(NOTIFY.connectionDroppedNoReason));
         }

@@ -1,5 +1,5 @@
 import { Commands, command } from '@twnr/shared';
-import type { TowedAlong } from '@twnr/shared';
+import type { DestroyedCause, TowedAlong } from '@twnr/shared';
 import { render } from '../renderer.js';
 import { COMMON, TOW } from '../messages/index.js';
 import type { GameContext } from '../types.js';
@@ -25,6 +25,14 @@ export function formatDuration(totalSeconds: number): string {
     if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'}`;
     const days = Math.round(totalSeconds / 86400);
     return `${days} day${days === 1 ? '' : 's'}`;
+}
+
+const DESTROYED_CAUSE_TEMPLATES: Record<DestroyedCause, string> = {
+    mine: COMMON.shipDestroyedByMine,
+};
+
+export function shipDestroyedLine(cause: DestroyedCause): string {
+    return render(DESTROYED_CAUSE_TEMPLATES[cause]);
 }
 
 export function renderAttributeChange(

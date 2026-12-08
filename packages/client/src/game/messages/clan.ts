@@ -17,6 +17,7 @@ export const CLAN = makeDomain('CLAN', {
         '\r\n[bg]Clan founded: [/bg][bc]#{number} {name}[/bc][bg] — you are the leader.[/bg]',
     joinSuccess: '\r\n[bg]Welcome to [/bg][bc]#{number} {name}[/bc][bg].[/bg]',
     leaveLeft: '\r\n[bg]You have left the clan.[/bg]',
+    droppedFromClan: '\r\n[br]You have been dropped from [/br][bc]{clan}[/bc][br] by {name}.[/br]',
     leaveDissolved:
         '\r\n[by]Clan dissolved.[/by] [bg]{personal} asset(s) converted to personal,[/bg] [br]{rogue} clan asset(s) became rogue.[/br]',
 

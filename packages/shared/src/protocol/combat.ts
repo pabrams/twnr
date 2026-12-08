@@ -20,6 +20,7 @@ import {
     SectorNumber,
     TargetOrDefault,
     BeaconMessage,
+    DestroyedCauseSchema,
 } from './common.js';
 
 export const DeployedMineEntrySchema = z.object({
@@ -210,7 +211,7 @@ export const RetreatFromDrones = defineCommand('retreatFromDrones', {
         encounter: EncounterArrivalSchema.extend({
             turnsUsed: Num.optional(),
         }),
-        destroyed: { reason: Str },
+        destroyed: { cause: DestroyedCauseSchema },
     }),
 });
 

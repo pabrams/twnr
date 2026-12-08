@@ -455,7 +455,7 @@ export async function serveRetreatFromDrones(
 
     const arrival = await arriveInSector(playerId);
     if (arrival.kind === 'destroyed') {
-        return { outcome: 'destroyed', reason: 'Destroyed by proximity mine' };
+        return { outcome: 'destroyed', cause: 'mine' };
     }
 
     if (turnResult.turnsUsed) {

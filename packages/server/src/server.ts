@@ -123,15 +123,6 @@ app.get(/.*/, (req, res, next) => {
     res.sendFile(path.join(clientDist, 'index.html'));
 });
 
-function formatDuration(totalSeconds: number): string {
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.floor((totalSeconds % 3600) / 60);
-    const sec = totalSeconds % 60;
-    if (h > 0) return `${h}h ${m}m`;
-    if (m > 0) return `${m}m ${sec}s`;
-    return `${sec}s`;
-}
-
 wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
     aliveSockets.add(ws);
     ws.on('pong', () => aliveSockets.add(ws));
@@ -141,7 +132,7 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
     try {
         authPayload = auth.verifyToken(cookies[auth.AUTH_COOKIE_NAME] || '');
     } catch {
-        ws.close(1008, 'Authentication required');
+        ws.close(1008, 'authRequired');
         return;
     }
 
@@ -150,44 +141,41 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
     const url = new URL(req.url || '', `http://${req.headers.host}`);
     const universeParam = url.searchParams.get('universe');
     if (!universeParam) {
-        ws.close(1008, 'Universe parameter required');
+        ws.close(1008, 'universeRequired');
         return;
     }
     const universeId = parseInt(universeParam, 10);
     if (isNaN(universeId)) {
-        ws.close(1008, 'Invalid universe parameter');
+        ws.close(1008, 'universeInvalid');
         return;
     }
 
     try {
         const tokenVersion = await getUserTokenVersion(userId);
         if (tokenVersion === undefined) {
-            ws.close(1008, 'User not found');
+            ws.close(1008, 'userNotFound');
             return;
         }
         if (tokenVersion !== authPayload.tokenVersion) {
-            ws.close(1008, 'Token has been revoked');
+            ws.close(1008, 'tokenRevoked');
             return;
         }
 
         let playerRow = await getPlayerConnectInfo(userId, universeId);
         if (!playerRow) {
-            ws.close(1008, 'No player in this universe');
+            ws.close(1008, 'noPlayer');
             return;
         }
 
         const respawn = await tryRespawnPlayer(playerRow.id);
         if (respawn.kind === 'wait') {
-            ws.close(
-                1008,
-                `Ship destroyed; respawn in ${formatDuration(respawn.remainingSeconds)}`,
-            );
+            ws.close(1008, `respawnWait:${respawn.remainingSeconds}`);
             return;
         }
         if (respawn.kind === 'respawned') {
             playerRow = await getPlayerConnectInfo(userId, universeId);
             if (!playerRow) {
-                ws.close(1008, 'No player in this universe');
+                ws.close(1008, 'noPlayer');
                 return;
             }
         }
@@ -195,7 +183,7 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
         const playerId = playerRow.id;
         const { current_sector_id: sectorId, sector_number: sector } = playerRow;
         if (sectorId === null || sector === null) {
-            ws.close(1008, 'Ship destroyed');
+            ws.close(1008, 'shipDestroyed');
             return;
         }
 
@@ -204,7 +192,7 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
             if (granted !== null) {
                 playerRow = await getPlayerConnectInfo(userId, universeId);
                 if (!playerRow) {
-                    ws.close(1008, 'No player in this universe');
+                    ws.close(1008, 'noPlayer');
                     return;
                 }
             }
@@ -217,7 +205,7 @@ wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
         const isAdmin = authPayload.role === 'admin';
         const previousSession = onlinePlayers[playerId];
         if (previousSession && previousSession.ws !== ws) {
-            previousSession.ws.close(1008, 'Session superseded by a newer login');
+            previousSession.ws.close(1008, 'sessionSuperseded');
         }
         onlinePlayers[playerId] = {
             ws,

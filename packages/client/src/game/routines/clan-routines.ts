@@ -54,7 +54,6 @@ async function doTransfer(
     ctx: GameContext,
     commandName: string,
     kind: 'credits' | 'drones' | 'shields' | 'mines',
-    label: string,
 ) {
     echoMenuCommand(ctx, commandName);
     const members = await fetchClanMembers(ctx);
@@ -79,18 +78,10 @@ async function doTransfer(
     );
 }
 
-registerRoutine('clanTransferCredits', (ctx) =>
-    doTransfer(ctx, 'clanTransferCredits', 'credits', 'credits'),
-);
-registerRoutine('clanTransferDrones', (ctx) =>
-    doTransfer(ctx, 'clanTransferDrones', 'drones', 'drones'),
-);
-registerRoutine('clanTransferShields', (ctx) =>
-    doTransfer(ctx, 'clanTransferShields', 'shields', 'shields'),
-);
-registerRoutine('clanTransferMines', (ctx) =>
-    doTransfer(ctx, 'clanTransferMines', 'mines', 'mines'),
-);
+registerRoutine('clanTransferCredits', (ctx) => doTransfer(ctx, 'clanTransferCredits', 'credits'));
+registerRoutine('clanTransferDrones', (ctx) => doTransfer(ctx, 'clanTransferDrones', 'drones'));
+registerRoutine('clanTransferShields', (ctx) => doTransfer(ctx, 'clanTransferShields', 'shields'));
+registerRoutine('clanTransferMines', (ctx) => doTransfer(ctx, 'clanTransferMines', 'mines'));
 
 registerRoutine('clanMemo', async (ctx) => {
     echoMenuCommand(ctx, 'clanMemo');

@@ -26,6 +26,7 @@ import {
     type ClanRow,
 } from '../db/queries/clan.js';
 import { insertMemo } from '../db/queries/message.js';
+import { notifyAndMail } from '../services/notify.js';
 import { recordGameEvent } from '../services/game-events.js';
 import {
     getPlayerName,
@@ -571,34 +572,19 @@ export async function serveClanDropMember(
         );
     });
 
-    await insertMemo(
-        targetPlayerId,
-        leaderPlayerId,
+    await notifyAndMail({
+        recipientId: targetPlayerId,
+        sender: { kind: 'player', playerId: leaderPlayerId, displayName: leaderName },
+        kind: 'dropped',
         clanId,
-        'dropped',
-        `You have been dropped from ${clan.name} by ${leaderName}.`,
-    );
-    const online = onlinePlayers[targetPlayerId];
-    if (online) {
-        sendEnvelope(targetPlayerId, {
+        event: {
             type: Events.ClanMembershipChanged.name,
             clanId: null,
             reason: 'dropped',
-        });
-        sendEnvelope(targetPlayerId, {
-            type: Events.MailReceived.name,
-            memos: [
-                {
-                    id: 0,
-                    senderName: leaderName,
-                    kind: 'dropped',
-                    body: `You have been dropped from ${clan.name} by ${leaderName}.`,
-                    payload: null,
-                    createdAt: new Date().toISOString(),
-                },
-            ],
-        });
-    }
+            clanName: clan.name,
+            byName: leaderName,
+        },
+    });
 
     return { outcome: 'ok', droppedPlayerId: targetPlayerId, droppedName: targetName };
 }

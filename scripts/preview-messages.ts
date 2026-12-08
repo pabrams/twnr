@@ -132,6 +132,8 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     'COMMON.errorLine': { text: 'Something went wrong.' },
 
     'NOTIFY.welcome': { name: 'Alice' },
+    'NOTIFY.respawnWait': { duration: '5 minutes' },
+    'CLAN.droppedFromClan': { clan: 'Star Raiders', name: 'Alice' },
     'STARBASE.starbaseLocation': { sector: 101 },
     'COMMON.error': { message: 'Not enough credits.' },
     'COMMON.unknownCommand': { cmd: 'foo' },

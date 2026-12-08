@@ -7,7 +7,12 @@ import { type DisplayPortCtx } from '../display-port.js';
 import { type DisplayCombatCtx } from '../display-combat.js';
 import type { ReplyHandler, RefusalHandler } from './index.js';
 import { showEncounterArrival } from './combat.js';
-import { refreshMinimap, renderTowedAlong, type RefreshMinimapCtx } from './utils.js';
+import {
+    refreshMinimap,
+    renderTowedAlong,
+    shipDestroyedLine,
+    type RefreshMinimapCtx,
+} from './utils.js';
 
 type MovementContext = Pick<
     GameContext,
@@ -60,7 +65,7 @@ export const move: ReplyHandler<'Move', MovementContext> = (ctx, msg) => {
                 ctx.autopilot.step = 0;
                 ctx.autopilot.paused = false;
             }
-            ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
+            ctx.io.term.writeln(shipDestroyedLine(msg.cause));
             break;
     }
 };
@@ -77,7 +82,7 @@ export const moveRefused: RefusalHandler<'Move', MovementContext> = (ctx) => {
 
 export const hyperspaceJump: ReplyHandler<'HyperspaceJump', MovementContext> = (ctx, msg) => {
     if (msg.outcome === 'destroyed') {
-        ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
+        ctx.io.term.writeln(shipDestroyedLine(msg.cause));
         return;
     }
     if (msg.outcome === 'encounter') {

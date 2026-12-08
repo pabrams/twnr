@@ -14,7 +14,8 @@ import * as catalog from './catalog.js';
 import * as scripts from './scripts.js';
 
 export * from './common.js';
-export { MenuNameSchema } from './session.js';
+export { MenuNameSchema, TurnReasonSchema, SOCKET_CLOSE_REASONS } from './session.js';
+export type { TurnReason, SocketCloseReason } from './session.js';
 export {
     TowedAlongSchema,
     DensityScanEntrySchema,

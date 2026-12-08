@@ -210,7 +210,7 @@ export async function serveTransportToShip(
         return commandRefusal('insufficientTurns');
     }
     if (turnResult.turnsUsed) {
-        notifyTurnChange(playerId, turnResult.turnsUsed, 'transporter pad');
+        notifyTurnChange(playerId, turnResult.turnsUsed, 'transporterPad');
     }
 
     await Promise.all([

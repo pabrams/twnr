@@ -33,7 +33,7 @@ describe('Duplicate login for the same player', () => {
     try {
       const closed = await firstClosed;
       assert.equal(closed.code, 1008);
-      assert.match(closed.reason, /superseded/);
+      assert.equal(closed.reason, 'sessionSuperseded');
 
       const res = await wsRequest(second.ws, { type: Commands.SectorDisplay.name }, Commands.SectorDisplay.reply.name);
       assert.equal(res.outcome, 'ok');

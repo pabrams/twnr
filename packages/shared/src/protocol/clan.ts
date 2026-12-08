@@ -54,6 +54,8 @@ export const ClanTransferKindSchema = z.enum(['credits', 'drones', 'shields', 'm
 export const ClanMembershipChanged = defineEvent('clanMembershipChanged', {
     clanId: IntOrNull,
     reason: z.enum(['dropped', 'dissolved', 'other']),
+    clanName: Str.optional(),
+    byName: Str.optional(),
 });
 
 export const ClanTransferReceived = defineEvent('clanTransferReceived', {

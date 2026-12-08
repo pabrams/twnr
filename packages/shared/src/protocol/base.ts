@@ -4,7 +4,15 @@ import { z } from 'zod';
 
 import { defineCommand, outcomes, defineQuery } from './define.js';
 
-import { Int, Num, Str, PositiveInt, SectorNumber, EncounterArrivalSchema } from './common.js';
+import {
+    Int,
+    Num,
+    Str,
+    PositiveInt,
+    SectorNumber,
+    EncounterArrivalSchema,
+    DestroyedCauseSchema,
+} from './common.js';
 
 export const BaseInfo = defineQuery('baseInfo', {
     request: {},
@@ -143,6 +151,6 @@ export const BwarpBeam = defineCommand('bwarpBeam', {
             fuelUsed: Num,
             turnsUsed: Num,
         }),
-        destroyed: { reason: Str },
+        destroyed: { cause: DestroyedCauseSchema },
     }),
 });

@@ -5,6 +5,7 @@ export const NOTIFY = makeDomain('NOTIFY', {
     connectionError: '\r\n[br]Connection error.[/br]',
     connectionDropped: '\r\n[br]*** Connection dropped: {reason} ***[/br]',
     connectionDroppedNoReason: '\r\n[br]*** Connection dropped ***[/br]',
+    respawnWait: 'Ship destroyed; respawn in {duration}',
     reconnectPrompt:
         '\r\n[y]Press [by]<Enter>[/by] to re-enter the universe, or [by]<Esc>[/by] to leave.[/y]',
     leavePrompt: '\r\n[y]Press [by]<Esc>[/by] to leave.[/y]',

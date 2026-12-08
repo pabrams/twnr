@@ -194,7 +194,7 @@ export async function serveLeavePlanet(playerId: number): Promise<CommandResult<
         return commandRefusal('insufficientTurns');
     }
     if (turnResult.turnsUsed) {
-        notifyTurnChange(playerId, turnResult.turnsUsed, 'leaving planet');
+        notifyTurnChange(playerId, turnResult.turnsUsed, 'leavingPlanet');
     }
 
     const leavingPlanetId = await getOnPlanetId(playerId);

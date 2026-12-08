@@ -62,7 +62,7 @@ export async function serveVisualScan(playerId: number): Promise<CommandResult<'
         return commandRefusal('insufficientTurns');
     }
     if (turnResult.turnsUsed) {
-        notifyTurnChange(playerId, turnResult.turnsUsed, 'visual scan');
+        notifyTurnChange(playerId, turnResult.turnsUsed, 'visualScan');
     }
 
     const outWarps = await getOutWarpSectorNumbers(player.sectorId);

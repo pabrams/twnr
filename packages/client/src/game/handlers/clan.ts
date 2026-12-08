@@ -18,13 +18,16 @@ export const memoDelivery: EventHandler<'MailReceived', ClanContext> = (ctx, msg
     }
 };
 
-type ClanMembershipContext = Pick<GameContext, 'player'>;
+type ClanMembershipContext = Pick<GameContext, 'io' | 'player'>;
 
 export const clanMembershipChanged: EventHandler<'ClanMembershipChanged', ClanMembershipContext> = (
     ctx,
     msg,
 ) => {
     ctx.player.clanId = msg.clanId;
+    if (msg.reason === 'dropped' && msg.clanName !== undefined && msg.byName !== undefined) {
+        ctx.io.term.writeln(render(CLAN.droppedFromClan, { clan: msg.clanName, name: msg.byName }));
+    }
 };
 
 export const clanTransferReceived: EventHandler<'ClanTransferReceived', ClanContext> = (

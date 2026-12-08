@@ -160,3 +160,7 @@ export const EncounterArrivalSchema = SectorDisplayDataSchema.extend({
 export type EncounterArrivalData = z.infer<typeof EncounterArrivalSchema>;
 
 export const MineType = z.enum(['proximity', 'seeker']);
+
+export const DestroyedCauseSchema = z.enum(['mine']);
+
+export type DestroyedCause = z.infer<typeof DestroyedCauseSchema>;

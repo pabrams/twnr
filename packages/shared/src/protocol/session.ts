@@ -34,11 +34,40 @@ export const ProtocolError = defineEvent('protocolError', {
     message: Str,
 });
 
+export const TurnReasonSchema = z.enum([
+    'trading',
+    'visualScan',
+    'buyingHolds',
+    'hyperwarp',
+    'leavingPlanet',
+    'planetaryTransporter',
+    'rejectedHaggle',
+    'transporterPad',
+    'warping',
+]);
+
+export type TurnReason = z.infer<typeof TurnReasonSchema>;
+
 /** Positive delta = turns deducted, negative = turns granted. */
 export const TurnsAdjusted = defineEvent('turnsAdjusted', {
     delta: Int,
-    reason: Str,
+    reason: TurnReasonSchema,
 });
+
+/** Machine reasons carried in the WS close frame; respawnWait appends ':<seconds>'. */
+export const SOCKET_CLOSE_REASONS = [
+    'authRequired',
+    'universeRequired',
+    'universeInvalid',
+    'userNotFound',
+    'tokenRevoked',
+    'noPlayer',
+    'shipDestroyed',
+    'sessionSuperseded',
+    'respawnWait',
+] as const;
+
+export type SocketCloseReason = (typeof SOCKET_CLOSE_REASONS)[number];
 
 export const StatsSnapshot = defineEvent('statsSnapshot', {
     traderName: Str,

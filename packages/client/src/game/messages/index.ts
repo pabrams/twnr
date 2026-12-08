@@ -21,6 +21,7 @@ import { NEWS, NEWS_EVENT } from './news.js';
 import { SCRIPT } from './scripts.js';
 import { REFUSAL } from './refusals.js';
 import { LABEL, labelRefusalDetail } from './labels.js';
+export { TURN_REASON_LABELS, CLOSE_REASON_LABELS } from './labels.js';
 
 export {
     MSG,

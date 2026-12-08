@@ -9,6 +9,7 @@ import {
     refreshMinimap,
     renderAttributeChange,
     renderTowedAlong,
+    shipDestroyedLine,
     type RefreshMinimapCtx,
 } from './utils.js';
 import type { ReplyHandler, EventHandler } from './index.js';
@@ -146,7 +147,7 @@ export const retreatFromDrones: ReplyHandler<'RetreatFromDrones', CombatContext>
         ctx.io.term.writeln(render(MOVEMENT.autopilotCancelled));
     }
     if (msg.outcome === 'destroyed') {
-        ctx.io.term.writeln(render(COMMON.shipDestroyed, { reason: msg.reason }));
+        ctx.io.term.writeln(shipDestroyedLine(msg.cause));
         return;
     }
     ctx.io.term.writeln(render(COMBAT.retreated, { sector: msg.sector }));

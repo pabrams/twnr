@@ -471,10 +471,10 @@ export async function serveBwarpBeam(
         );
         const arrival = await arriveInSector(playerId);
         if (arrival.kind === 'destroyed') {
-            return { outcome: 'destroyed' as const, reason: 'Destroyed by proximity mine' };
+            return { outcome: 'destroyed' as const, cause: 'mine' };
         }
         if (result.turnsUsed) {
-            notifyTurnChange(playerId, result.turnsUsed, 'planetary transporter');
+            notifyTurnChange(playerId, result.turnsUsed, 'planetaryTransporter');
         }
         if (arrival.kind === 'encounter') {
             return {

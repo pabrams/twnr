@@ -17,7 +17,7 @@ export const COMMON = makeDomain('COMMON', {
     promptYesNo: '[y]Please answer Y or N (Q to cancel).[/y]',
 
     noShip: '\r\n[br]You do not have a ship.[/br]',
-    shipDestroyed: '\r\n[br]*** Your ship was destroyed: {reason} ***[/br]',
+    shipDestroyedByMine: '\r\n[br]*** Your ship was destroyed by a proximity mine ***[/br]',
 
     expGained: '[g]You receive [by]{amount}[/by] experience point(s).[/g]',
     expLost: '[g]You lost [by]{amount}[/by] experience point(s).[/g]',

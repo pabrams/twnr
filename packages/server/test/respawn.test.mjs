@@ -56,7 +56,7 @@ describe('Reconnecting after ship destruction', () => {
 
     const closed = await connectExpectingClose(defender.token);
     assert.equal(closed.code, 1008);
-    assert.match(closed.reason, /^Ship destroyed; respawn in (\d+h \d+m|\d+m \d+s|\d+s)$/);
+    assert.match(closed.reason, /^respawnWait:\d+$/);
   });
 
   it('respawns at the starting sector once the delay has elapsed', async () => {
