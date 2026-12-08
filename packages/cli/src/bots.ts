@@ -53,11 +53,60 @@ function saveStore(store: BotStore): void {
     writeFileSync(path, JSON.stringify(store, null, 2), { mode: 0o600 });
 }
 
+const NAME_FIRST = [
+    'Vex',
+    'Mara',
+    'Silas',
+    'Orin',
+    'Tess',
+    'Kael',
+    'Petra',
+    'Dax',
+    'Lyra',
+    'Harlan',
+    'Juno',
+    'Rigel',
+    'Nova',
+    'Cass',
+    'Edda',
+    'Bram',
+];
+const NAME_LAST = [
+    'Corrin',
+    'Vale',
+    'Strix',
+    'Marrow',
+    'Quill',
+    'Fenn',
+    'Holt',
+    'Sable',
+    'Krieg',
+    'Tarn',
+    'Voss',
+    'Ryde',
+    'Ashe',
+    'Drummond',
+    'Pike',
+    'Solano',
+];
+
+function randomName(taken: Set<string>): string {
+    for (let i = 0; i < 20; i++) {
+        const first = NAME_FIRST[Math.floor(Math.random() * NAME_FIRST.length)];
+        const last = NAME_LAST[Math.floor(Math.random() * NAME_LAST.length)];
+        const name = `${first} ${last}`;
+        if (!taken.has(name)) return name;
+    }
+    return `Drifter ${randomBytes(2).toString('hex')}`;
+}
+
 async function ensureAccounts(store: BotStore, host: string, count: number): Promise<BotAccount[]> {
     const accounts = (store[host] ??= []);
+    const taken = new Set(accounts.map((a) => a.name));
     while (accounts.length < count) {
         const suffix = randomBytes(3).toString('hex');
-        const name = `Bot_${suffix}`;
+        const name = randomName(taken);
+        taken.add(name);
         const email = `bot-${suffix}@bots.local`;
         const password = randomBytes(16).toString('hex');
         const reply = await postJson(

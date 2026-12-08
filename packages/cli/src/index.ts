@@ -35,11 +35,11 @@ usage:
   twnr bot --script NAME [--universe N] [--param k=v ...] [--debug]
                            run a server-library script headlessly until
                            it finishes or stops (see listScripts)
-  twnr bots --script NAME --count N [--universe N] [--host URL]
+  twnr bots --script NAME [--count N] [--universe N] [--host URL]
                            [--param k=v ...] [--debug]
-                           supervise N bot players: registers accounts
-                           (saved in bots.json), joins the universe, runs
-                           the script in each, respawns with backoff
+                           supervise N bot players (default 3): registers
+                           accounts (saved in bots.json), joins the universe,
+                           runs the script in each, respawns with backoff
   twnr commands [<name>]   list wire message types for 'connect';
                            with <name>, show that message's payload schema
   twnr whoami
@@ -192,8 +192,8 @@ async function main(): Promise<void> {
             },
         });
         if (!values.script) die('--script NAME is required');
-        const count = parseInt(values.count ?? '', 10);
-        if (!Number.isInteger(count) || count < 1) die('--count N (>= 1) is required');
+        const count = parseInt(values.count ?? '3', 10);
+        if (!Number.isInteger(count) || count < 1) die('--count must be >= 1');
         const session = loadSession();
         const host = values.host ?? session?.host ?? DEFAULT_HOST;
         const universeId =
