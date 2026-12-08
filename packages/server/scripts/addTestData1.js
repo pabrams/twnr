@@ -176,6 +176,7 @@ async function main() {
                 homeSectorDbId,
                 CREDITS,
                 5000,
+                false,
                 client,
             );
 

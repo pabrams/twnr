@@ -1,0 +1,166 @@
+{
+    "name": "trader",
+    "description": "Peddles fuel between ports: sells where ports buy it, buys where they sell it (ends when out of turns).",
+    "echoSends": false,
+    "init": [{ "send": "sectorDisplay" }],
+    "triggers": [
+        {
+            "on": "dockResult",
+            "when": [
+                { "field": "outcome", "eq": "ok" },
+                { "field": "port.class", "in": [1, 2, 5, 8] },
+                { "field": "cargo.fuel", "gt": 0 }
+            ],
+            "capture": { "qty": "cargo.fuel", "portName": "port.portName" },
+            "do": [
+                { "print": "Selling {qty} fuel at {portName}" },
+                {
+                    "send": "haggleOpen",
+                    "args": { "commodity": "fuel", "quantity": "{qty}", "action": "sell" }
+                },
+                { "waitFor": "haggleOpenResult" },
+                { "send": "haggleAccept" },
+                { "waitFor": "haggleAcceptResult" },
+                { "send": "undock" },
+                { "waitFor": "undockResult", "capture": { "next": "warps.?.sector" } },
+                { "send": "move", "args": { "sector": "{next}" } },
+                { "waitFor": "moveResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "dockResult",
+            "when": [
+                { "field": "outcome", "eq": "ok" },
+                { "field": "port.class", "in": [3, 4, 6, 7] },
+                { "field": "emptyHolds", "gt": 0 }
+            ],
+            "capture": { "qty": "emptyHolds", "portName": "port.portName" },
+            "do": [
+                { "print": "Buying {qty} fuel at {portName}" },
+                {
+                    "send": "haggleOpen",
+                    "args": { "commodity": "fuel", "quantity": "{qty}", "action": "buy" }
+                },
+                { "waitFor": "haggleOpenResult" },
+                { "send": "haggleAccept" },
+                { "waitFor": "haggleAcceptResult" },
+                { "send": "undock" },
+                { "waitFor": "undockResult", "capture": { "next": "warps.?.sector" } },
+                { "send": "move", "args": { "sector": "{next}" } },
+                { "waitFor": "moveResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "dockResult",
+            "when": [{ "field": "outcome", "eq": "ok" }],
+            "do": [
+                { "send": "undock" },
+                { "waitFor": "undockResult", "capture": { "next": "warps.?.sector" } },
+                { "send": "move", "args": { "sector": "{next}" } },
+                { "waitFor": "moveResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "dockResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "inEncounter" }
+            ],
+            "do": [
+                { "print": "Hostile drones here, retreating" },
+                { "send": "retreatFromDrones" },
+                { "waitFor": "retreatFromDronesResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "dockResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "encounterOver" }
+            ],
+            "do": [{ "delay": 1000 }, { "send": "sectorDisplay" }]
+        },
+        {
+            "on": "sectorDisplayResult",
+            "when": [
+                { "field": "outcome", "eq": "ok" },
+                { "field": "port.class", "in": [1, 2, 3, 4, 5, 6, 7, 8] }
+            ],
+            "do": [{ "send": "dock" }]
+        },
+        {
+            "on": "sectorDisplayResult",
+            "when": [{ "field": "outcome", "eq": "ok" }],
+            "capture": { "next": "warps.?.sector" },
+            "do": [
+                { "print": "Warping to {next}" },
+                { "send": "move", "args": { "sector": "{next}" } },
+                { "waitFor": "moveResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "haggleOpenResult",
+            "when": [{ "field": "outcome", "eq": "refused" }],
+            "do": [
+                { "send": "undock" },
+                { "waitFor": "undockResult", "capture": { "next": "warps.?.sector" } },
+                { "send": "move", "args": { "sector": "{next}" } },
+                { "waitFor": "moveResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "haggleAcceptResult",
+            "when": [{ "field": "outcome", "eq": "refused" }],
+            "do": [
+                { "send": "undock" },
+                { "waitFor": "undockResult", "capture": { "next": "warps.?.sector" } },
+                { "send": "move", "args": { "sector": "{next}" } },
+                { "waitFor": "moveResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "moveResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "inEncounter" }
+            ],
+            "do": [
+                { "print": "Hostile drones here, retreating" },
+                { "send": "retreatFromDrones" },
+                { "waitFor": "retreatFromDronesResult", "timeoutMs": 15000 },
+                { "delay": 1000 },
+                { "send": "sectorDisplay" }
+            ]
+        },
+        {
+            "on": "moveResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "encounterOver" }
+            ],
+            "do": [{ "delay": 1000 }, { "send": "sectorDisplay" }]
+        },
+        {
+            "on": "moveResult",
+            "when": [
+                { "field": "outcome", "eq": "refused" },
+                { "field": "reason", "eq": "insufficientTurns" }
+            ],
+            "do": [{ "print": "Out of turns" }, { "stop": true }]
+        }
+    ]
+}

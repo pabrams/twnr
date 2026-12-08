@@ -10,6 +10,10 @@ const NameBodySchema = z.object({
         .min(1)
         .refine((s) => s.trim().length > 0, 'name is required'),
 });
+
+const JoinBodySchema = NameBodySchema.extend({
+    isBot: z.boolean().optional(),
+});
 import {
     createUniverse,
     listUniversesForUser,
@@ -62,7 +66,7 @@ export function createUniverseRoutes(
         asyncHandler(async (req, res) => {
             const { userId } = getAuthenticatedPlayer(req);
             const universeId = parseIntParam(req.params.id, 'id');
-            const { name } = parseBody(req, NameBodySchema);
+            const { name, isBot } = parseBody(req, JoinBodySchema);
 
             const templateDefaults = await getUniverseTemplateDefaults(universeId);
             if (!templateDefaults) {
@@ -89,6 +93,7 @@ export function createUniverseRoutes(
                         startSectorId,
                         startingCredits,
                         startingTurns,
+                        isBot ?? false,
                         client,
                     );
                     await recordGameEvent(

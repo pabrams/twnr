@@ -23,7 +23,7 @@ const RegisterResponseSchema = z.object({
     token: z.string(),
 });
 
-async function postJson<S extends z.ZodType>(
+export async function postJson<S extends z.ZodType>(
     url: string,
     body: unknown,
     schema: S,

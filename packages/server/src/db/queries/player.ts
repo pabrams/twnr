@@ -285,12 +285,13 @@ export async function insertPlayer(
     currentSectorId: number,
     startingCredits: number,
     startingTurns: number,
+    isBot = false,
     db: Queryable = pool,
 ): Promise<number> {
     const res = await db.query<{ id: number }>(
-        `INSERT INTO players (name, user_id, universe_id, current_sector_id, credits, turns, last_turns_granted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, NOW()) RETURNING id`,
-        [name, userId, universeId, currentSectorId, startingCredits, startingTurns],
+        `INSERT INTO players (name, user_id, universe_id, current_sector_id, credits, turns, last_turns_granted_at, is_bot)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7) RETURNING id`,
+        [name, userId, universeId, currentSectorId, startingCredits, startingTurns, isBot],
     );
     return res.rows[0].id;
 }

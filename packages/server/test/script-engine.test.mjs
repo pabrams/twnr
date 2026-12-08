@@ -116,6 +116,68 @@ describe('script engine refusal policy', () => {
     });
 });
 
+describe('script engine in-predicate', () => {
+    const TRADER_LIKE = {
+        name: 'tr',
+        echoSends: false,
+        triggers: [
+            {
+                on: 'dockResult',
+                when: [
+                    { field: 'outcome', eq: 'ok' },
+                    { field: 'port.class', in: [3, 4, 6, 7] },
+                    { field: 'emptyHolds', gt: 0 },
+                ],
+                capture: { qty: 'emptyHolds' },
+                do: [
+                    {
+                        send: 'haggleOpen',
+                        args: { commodity: 'fuel', quantity: '{qty}', action: 'buy' },
+                    },
+                ],
+            },
+            {
+                on: 'dockResult',
+                when: [{ field: 'outcome', eq: 'ok' }],
+                do: [{ send: 'undock' }],
+            },
+        ],
+    };
+
+    it('matches when the field value is in the list', async () => {
+        const { sent, state, host } = harness();
+        startScript(host, state, TRADER_LIKE, {});
+        scriptsOnEnvelope(host, state, {
+            type: 'dockResult',
+            outcome: 'ok',
+            port: { class: 4 },
+            emptyHolds: 20,
+        });
+        await settle();
+        assert.deepEqual(sent[0], {
+            type: 'haggleOpen',
+            commodity: 'fuel',
+            quantity: 20,
+            action: 'buy',
+        });
+        stopScript(host, state);
+    });
+
+    it('falls through to the next trigger when it is not', async () => {
+        const { sent, state, host } = harness();
+        startScript(host, state, TRADER_LIKE, {});
+        scriptsOnEnvelope(host, state, {
+            type: 'dockResult',
+            outcome: 'ok',
+            port: { class: 8 },
+            emptyHolds: 20,
+        });
+        await settle();
+        assert.deepEqual(sent[0], { type: 'undock' });
+        stopScript(host, state);
+    });
+});
+
 describe('script engine timer triggers', () => {
     it('fires an everyMs trigger repeatedly and stops cleanly', async () => {
         const { events, state, host } = harness();

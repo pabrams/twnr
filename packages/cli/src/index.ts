@@ -5,6 +5,7 @@ import { devServerPort } from '@twnr/shared';
 import { loginGuest, login, register } from './auth.js';
 import { connect } from './connect.js';
 import { runBot } from './bot.js';
+import { runBots } from './bots.js';
 import { loadSession, clearSession } from './session.js';
 import { listCommands, showCommand } from './meta.js';
 
@@ -34,6 +35,11 @@ usage:
   twnr bot --script NAME [--universe N] [--param k=v ...] [--debug]
                            run a server-library script headlessly until
                            it finishes or stops (see listScripts)
+  twnr bots --script NAME --count N [--universe N] [--host URL]
+                           [--param k=v ...] [--debug]
+                           supervise N bot players: registers accounts
+                           (saved in bots.json), joins the universe, runs
+                           the script in each, respawns with backoff
   twnr commands [<name>]   list wire message types for 'connect';
                            with <name>, show that message's payload schema
   twnr whoami
@@ -171,6 +177,38 @@ async function main(): Promise<void> {
             debug: values.debug,
         });
         process.exit(exitCode);
+    }
+
+    if (cmd === 'bots') {
+        const { values } = parseArgs({
+            args: rest,
+            options: {
+                universe: { type: 'string' },
+                host: { type: 'string' },
+                script: { type: 'string' },
+                count: { type: 'string' },
+                param: { type: 'string', multiple: true },
+                debug: { type: 'boolean' },
+            },
+        });
+        if (!values.script) die('--script NAME is required');
+        const count = parseInt(values.count ?? '', 10);
+        if (!Number.isInteger(count) || count < 1) die('--count N (>= 1) is required');
+        const session = loadSession();
+        const host = values.host ?? session?.host ?? DEFAULT_HOST;
+        const universeId =
+            values.universe !== undefined ? parseInt(values.universe, 10) : session?.universeId;
+        if (universeId === undefined || isNaN(universeId)) {
+            die('--universe N is required (no universeId in session)');
+        }
+        const params: Record<string, string> = {};
+        for (const pair of values.param ?? []) {
+            const eq = pair.indexOf('=');
+            if (eq <= 0) die(`bad --param "${pair}" (expected k=v)`);
+            params[pair.slice(0, eq)] = pair.slice(eq + 1);
+        }
+        await runBots(host, universeId, values.script, { count, params, debug: values.debug });
+        return;
     }
 
     if (cmd === 'commands') {

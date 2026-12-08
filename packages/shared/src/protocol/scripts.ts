@@ -16,6 +16,7 @@ export const ScriptPredicateSchema = z.object({
     ne: Scalar.optional(),
     lt: z.union([z.number(), z.string()]).optional(),
     gt: z.union([z.number(), z.string()]).optional(),
+    in: z.array(Scalar).optional(),
 });
 export type ScriptPredicate = z.infer<typeof ScriptPredicateSchema>;
 

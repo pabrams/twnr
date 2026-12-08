@@ -103,6 +103,7 @@ function matches(
             return typeof actual === 'number' && actual < Number(subst(p.lt, vars));
         if (p.gt !== undefined)
             return typeof actual === 'number' && actual > Number(subst(p.gt, vars));
+        if (p.in !== undefined) return p.in.some((v) => actual === subst(v, vars));
         return true;
     });
 }

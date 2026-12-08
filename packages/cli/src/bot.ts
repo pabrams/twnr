@@ -58,6 +58,8 @@ function resolveParams(script: Script, given: Record<string, string>): Record<st
 export type BotOpts = {
     params: Record<string, string>;
     debug?: boolean;
+    /** Prefix for every output line; the supervisor passes the bot's name. */
+    label?: string;
 };
 
 export async function runBot(
@@ -72,15 +74,15 @@ export async function runBot(
     const state: ScriptsState = { active: null };
     let exitCode = 0;
     let phase: 'connecting' | 'fetching' | 'running' = 'connecting';
+    const tag = opts.label ? `[${opts.label}] ` : '';
 
     const host: ScriptHost = {
-        // The bot is the connection's only sender: unclaimed refusals stop instead of stall
         ownsConnection: true,
         send: (msg) => {
             if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
         },
         print: (ev) => {
-            process.stdout.write(formatEvent(ev) + '\n');
+            process.stdout.write(tag + formatEvent(ev) + '\n');
             if (ev.kind === 'stopped' || ev.kind === 'finished') {
                 // Give the last send's reply a beat to land in the server log, then leave.
                 setTimeout(() => {
@@ -93,7 +95,7 @@ export async function runBot(
     return new Promise((resolve) => {
         ws.on('message', (data) => {
             const raw = data.toString();
-            if (opts.debug) process.stderr.write(`[recv] ${raw}\n`);
+            if (opts.debug) process.stderr.write(`${tag}[recv] ${raw}\n`);
             let msg: ServerEnvelope;
             try {
                 msg = JSON.parse(raw) as ServerEnvelope;
@@ -110,14 +112,14 @@ export async function runBot(
                 if (msg.type !== Commands.GetScript.reply.name) return;
                 const body = msg as unknown as { outcome: string; script?: unknown };
                 if (body.outcome !== 'ok') {
-                    process.stderr.write(`script not on server: ${scriptName}\n`);
+                    process.stderr.write(`${tag}script not on server: ${scriptName}\n`);
                     exitCode = 1;
                     ws.close(1000);
                     return;
                 }
                 const parsed = ScriptSchema.safeParse(body.script);
                 if (!parsed.success) {
-                    process.stderr.write(`server script failed validation: ${scriptName}\n`);
+                    process.stderr.write(`${tag}server script failed validation: ${scriptName}\n`);
                     exitCode = 1;
                     ws.close(1000);
                     return;
@@ -126,7 +128,7 @@ export async function runBot(
                 try {
                     params = resolveParams(parsed.data, opts.params);
                 } catch (err) {
-                    process.stderr.write(`${err instanceof Error ? err.message : err}\n`);
+                    process.stderr.write(`${tag}${err instanceof Error ? err.message : err}\n`);
                     exitCode = 1;
                     ws.close(1000);
                     return;
@@ -140,12 +142,12 @@ export async function runBot(
 
         ws.on('close', (code, reason) => {
             const reasonStr = reason.toString();
-            if (reasonStr) process.stderr.write(`[ws closed] ${reasonStr}\n`);
+            if (reasonStr) process.stderr.write(`${tag}[ws closed] ${reasonStr}\n`);
             resolve(exitCode !== 0 ? exitCode : code === 1000 ? 0 : 1);
         });
 
         ws.on('error', (err) => {
-            process.stderr.write(`[ws error] ${err.message}\n`);
+            process.stderr.write(`${tag}[ws error] ${err.message}\n`);
             exitCode = 1;
         });
     });
