@@ -4,32 +4,29 @@ import { echoCommand } from '../display.js';
 import { render } from '../renderer.js';
 import { DEFENSES } from '../messages/index.js';
 import { showHardwareItemDetail, showHardwareMenu } from '../display-starbase.js';
+import { MENU_REGISTRY } from '../menu-registry.js';
 import { registerRoutine, registerMenuRoutine } from './types.js';
 import { askChar, askNumber } from './prompts.js';
 
-const STACKABLE: Record<string, { itemName: string; label: string }> = {
-    buyTerraformDevice: { itemName: 'terraform_device', label: 'Terraform Devices' },
-    buyPlanetBuster: { itemName: 'planet_buster', label: 'Planet Busters' },
-    buyBuoy: { itemName: 'buoy', label: 'Marker Beacons' },
-    buyMineDisruptor: { itemName: 'mine_disruptor', label: 'Mine Disruptors' },
-    buyCloakingDevice: { itemName: 'cloaking_device', label: 'Cloaking Devices' },
-    buyCorbomite: { itemName: 'corbomite', label: 'Corbomite' },
-    buyPhotonTorpedo: { itemName: 'photon_torpedo', label: 'Photon Torpedoes' },
-    buyReconDrone: { itemName: 'recon_drone', label: 'Recon Drones' },
-};
+/** Registry buy commands are 'buy' + CamelCase of the catalog item name. */
+function itemNameOf(buyCommand: string): string {
+    return buyCommand
+        .slice(3)
+        .replace(/(?<!^)[A-Z0-9]/g, (c) => `_${c}`)
+        .toLowerCase();
+}
 
-const TOGGLE: Record<string, string> = {
-    buyHyperspace1: 'hyperspace_1',
-    buyHyperspace2: 'hyperspace_2',
-    buyVisualScanner: 'visual_scanner',
-    buyPlanetScanner: 'planet_scanner',
-};
-
-async function buyStackable(ctx: GameContext, itemName: string, label: string): Promise<void> {
+async function buyHardware(ctx: GameContext, itemName: string): Promise<void> {
     echoCommand(ctx, 'buyHardware');
+    const item = ctx.starbase.hardwareStoreItems.find((i) => i.name === itemName);
     const canBuy = showHardwareItemDetail(ctx, itemName);
+    if (!item) return;
+    if (item.kind === 'toggle') {
+        ctx.io.sendMsg(command(Commands.BuyHardware, { itemName }));
+        return;
+    }
     if (canBuy <= 0) return;
-    const qty = await askNumber(ctx, `How many ${label}? [${canBuy}] `, {
+    const qty = await askNumber(ctx, `How many ${item.label}? [${canBuy}] `, {
         min: 1,
         max: canBuy,
         defaultValue: canBuy,
@@ -38,26 +35,17 @@ async function buyStackable(ctx: GameContext, itemName: string, label: string): 
     ctx.io.sendMsg(command(Commands.BuyHardware, { itemName, quantity: qty }));
 }
 
-function buyToggle(ctx: GameContext, itemName: string): void {
-    echoCommand(ctx, 'buyHardware');
-    showHardwareItemDetail(ctx, itemName);
-    ctx.io.sendMsg(command(Commands.BuyHardware, { itemName }));
-}
-
-for (const [routineName, spec] of Object.entries(STACKABLE)) {
-    registerRoutine(routineName, (ctx) => buyStackable(ctx, spec.itemName, spec.label));
-}
-
-for (const [routineName, itemName] of Object.entries(TOGGLE)) {
-    registerRoutine(routineName, (ctx) => buyToggle(ctx, itemName));
+const hardwareMenu = MENU_REGISTRY.find((m) => m.name === Menu.StarbaseHardware);
+for (const entry of hardwareMenu?.commands ?? []) {
+    if (!entry.command.startsWith('buy') || entry.command === 'buyMinesMenu') continue;
+    const itemName = itemNameOf(entry.command);
+    registerRoutine(entry.command, (ctx) => buyHardware(ctx, itemName));
 }
 
 registerRoutine('buyMinesMenu', async (ctx) => {
     const choice = await askChar(ctx, render(DEFENSES.buyMineTypePrompt), ['p', 'l']);
     if (choice === null) return;
-    const itemName = choice === 'p' ? 'proximity_mine' : 'seeker_mine';
-    const label = choice === 'p' ? 'Proximity Mines' : 'Limpet Mines';
-    await buyStackable(ctx, itemName, label);
+    await buyHardware(ctx, choice === 'p' ? 'proximity_mine' : 'seeker_mine');
 });
 
 registerMenuRoutine(Menu.StarbaseHardware, 'helpMenu', (ctx) => {

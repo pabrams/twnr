@@ -11,6 +11,8 @@ vi.mock('../src/game/display.js', () => ({
     showHelp: vi.fn(),
     showPlayerInfo: vi.fn(),
     showMoveMenu: vi.fn(),
+    showSectorPrompt: vi.fn(),
+    echoCommand: vi.fn(),
 }));
 vi.mock('../src/game/display-port.js', () => ({
     showClass0Menu: vi.fn(),
@@ -27,6 +29,8 @@ vi.mock('../src/game/display-planet.js', () => ({
     showPlanetTakeCommodityMenu: vi.fn(),
     showPlanetLeaveCommodityMenu: vi.fn(),
     showPlanetSelectMenu: vi.fn(),
+    showEarthPrompt: vi.fn(),
+    showBasePrompt: vi.fn(),
 }));
 vi.mock('../src/game/display-combat.js', () => ({
     showDroneEncounter: vi.fn(),
@@ -45,10 +49,13 @@ vi.mock('../src/game/display-starbase.js', () => ({
     showShipExamineList: vi.fn(),
     showTradeinPrompt: vi.fn(),
     showBuyQtyPrompt: vi.fn(),
+    showHardwarePrompt: vi.fn(),
+    showHardwareItemDetail: vi.fn(),
 }));
 vi.mock('../src/game/display-computer.js', () => ({
     renderVisitedSectorsResult: vi.fn(),
     showComputerPrompt: vi.fn(),
+    showBaseComputerPrompt: vi.fn(),
     showShipCatalog: vi.fn(),
     showPlanetSpecs: vi.fn(),
     showPlanetSpecsPrompt: vi.fn(),

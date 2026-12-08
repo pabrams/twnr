@@ -6,7 +6,6 @@ import { outcomes, defineQuery } from './define.js';
 
 import { Int, Num, Bool, Str, NumOrNull, IntOrNull, StrOrNull, HardwareMap } from './common.js';
 
-/** `name` is the ship-type slug BuyShipNew / BuyShipTradein take as `targetShipName`. */
 export const ShipCatalogEntrySchema = z.object({
     name: Str,
     displayName: StrOrNull,
@@ -74,7 +73,6 @@ export const HardwareCatalogItemSchema = z.object({
 
 export type HardwareCatalogItem = z.infer<typeof HardwareCatalogItemSchema>;
 
-/** Every player in the universe, online or not; `shipTypeName` null while the ship is destroyed. */
 export const TraderListEntrySchema = z.object({
     name: Str,
     shipTypeName: StrOrNull,

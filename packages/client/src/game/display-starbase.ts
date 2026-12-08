@@ -1,3 +1,4 @@
+import { Menu } from '@twnr/shared';
 import type { ShipCatalogEntry } from '@twnr/shared';
 import type { GameContext } from './types.js';
 import { render } from './renderer.js';
@@ -41,28 +42,19 @@ export function showHardwareItemDetail(ctx: DisplayStarbaseCtx, itemName: string
     return canBuy;
 }
 
-// Mines live behind the M sub-prompt so they aren't listed here. Must match the
-// STACKABLE/TOGGLE maps in routines/hardware-routines.ts and the starbaseHardware
-// entry in menu-registry.ts.
-const HW_KEY_MAP: Record<string, string> = {
-    terraform_device: 'T',
-    planet_buster: 'B',
-    buoy: 'U',
-    mine_disruptor: 'D',
-    hyperspace_1: '1',
-    hyperspace_2: '2',
-    visual_scanner: 'V',
-    planet_scanner: 'N',
-    cloaking_device: 'K',
-    corbomite: 'C',
-    photon_torpedo: 'H',
-    recon_drone: 'R',
-};
+/** Registry buy commands are 'buy' + CamelCase of the catalog item name. */
+function buyCommandFor(itemName: string): string {
+    return `buy${itemName.replace(/(?:^|_)([a-z0-9])/g, (_, c: string) => c.toUpperCase())}`;
+}
 
+// Mines live behind the M sub-prompt so they aren't listed per item.
 const MINE_NAMES = new Set(['proximity_mine', 'seeker_mine']);
 
 export function showHardwareMenu(ctx: DisplayStarbaseCtx) {
     const items = ctx.catalogs.hardwarePrices;
+    const commands = ctx.catalogs.menus.get(Menu.StarbaseHardware)?.commands ?? [];
+    const keyFor = (cmd: string) =>
+        commands.find((c) => c.command === cmd)?.keyPattern.toUpperCase() ?? '?';
     ctx.io.term.writeln('');
     let minesShown = false;
     if (items) {
@@ -71,7 +63,7 @@ export function showHardwareMenu(ctx: DisplayStarbaseCtx) {
                 if (!minesShown) {
                     ctx.io.term.writeln(
                         render(STARBASE.hardwareItemRow, {
-                            key: 'M',
+                            key: keyFor('buyMinesMenu'),
                             label: 'Mines'.padEnd(19),
                             price: '—',
                         }),
@@ -80,7 +72,7 @@ export function showHardwareMenu(ctx: DisplayStarbaseCtx) {
                 }
                 continue;
             }
-            const key = HW_KEY_MAP[item.name] ?? '?';
+            const key = keyFor(buyCommandFor(item.name));
             ctx.io.term.writeln(
                 render(STARBASE.hardwareItemRow, {
                     key,

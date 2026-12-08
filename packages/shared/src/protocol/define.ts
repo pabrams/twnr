@@ -18,7 +18,6 @@ function stamp<N extends string, B extends Body>(name: N, body: B): EventEnvelop
     return asObject(body).extend({ type: z.literal(name) }) as unknown as EventEnvelope<N, B>;
 }
 
-/** Reply variants keyed by `outcome` value, each stamped with the reply's `type`. */
 export class Outcomes<V extends Record<string, Body>> {
     constructor(readonly variants: V) {}
 }

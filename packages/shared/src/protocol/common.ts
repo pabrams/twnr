@@ -149,7 +149,6 @@ export const SectorDisplayDataSchema = z.object({
 
 export type SectorDisplayData = z.infer<typeof SectorDisplayDataSchema>;
 
-/** Reply body for arriving in a sector held by hostile drones, shared by every warp command. */
 export const EncounterArrivalSchema = SectorDisplayDataSchema.extend({
     ownerId: IntOrNull,
     ownerName: Str,
