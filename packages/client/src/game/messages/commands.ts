@@ -42,6 +42,7 @@ export const COMMAND = makeDomain('COMMAND', {
     terraformInfo: '[bg:b]<Terraform>[/bg:b]',
     attackShip: '[bg:b]<Attack Ship>[/bg:b]',
     attackSectorDrones: '[bg:b]<Attack>[/bg:b]',
+    payDroneToll: '[bg:b]<Pay Toll>[/bg:b]',
     surrenderToDrones: '[bg:b]<Surrender>[/bg:b]',
     selfDestruct: '[bg:b]<Self-Destruct>[/bg:b]',
     jumpPreference: '[bg:b]<Jump Preference>[/bg:b]',

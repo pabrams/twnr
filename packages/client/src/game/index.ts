@@ -177,6 +177,8 @@ export function startGame(universeId: number, termDiv: HTMLElement, onDisconnect
         },
         encounter: {
             ownerName: '',
+            droneType: 'defensive',
+            toll: null,
         },
         catalogs: {
             hardware: null,

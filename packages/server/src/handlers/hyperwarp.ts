@@ -103,7 +103,7 @@ export async function serveHyperspaceJump(
 
     const arrival = await arriveInSector(playerId);
     if (arrival.kind === 'destroyed') {
-        return { outcome: 'destroyed', cause: 'mine' };
+        return { outcome: 'destroyed', cause: arrival.cause };
     }
 
     if (turnResult.turnsUsed) {

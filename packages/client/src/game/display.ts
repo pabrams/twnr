@@ -124,14 +124,16 @@ export function showSectorDisplay(ctx: DisplayCtx, data: SectorDisplayData) {
     }
 
     if (sectorDrones && sectorDrones.quantity > 0) {
+        const type = sectorDrones.droneType;
         if (sectorDrones.ownerId === viewerId) {
-            term.writeln(render(SECTOR.dronesYours, { qty: sectorDrones.quantity }));
+            term.writeln(render(SECTOR.dronesYours, { qty: sectorDrones.quantity, type }));
         } else if (isOwnClan(sectorDrones.ownership, viewerClanId)) {
-            term.writeln(render(SECTOR.dronesYourClan, { qty: sectorDrones.quantity }));
+            term.writeln(render(SECTOR.dronesYourClan, { qty: sectorDrones.quantity, type }));
         } else {
             term.writeln(
                 render(SECTOR.dronesEnemy, {
                     qty: sectorDrones.quantity,
+                    type,
                     ownership: renderOwnership(sectorDrones.ownership, viewerId, viewerClanId),
                 }),
             );

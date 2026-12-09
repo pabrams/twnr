@@ -7,13 +7,17 @@ import { showDroneEncounter } from '../display-combat.js';
 import type { ReplyHandler } from './index.js';
 import { refreshMinimap, type RefreshMinimapCtx } from './utils.js';
 
-type SectorContext = Pick<GameContext, 'io' | 'ship' | 'world'> & DisplayCtx & RefreshMinimapCtx;
+type SectorContext = Pick<GameContext, 'encounter' | 'io' | 'ship' | 'world'> &
+    DisplayCtx &
+    RefreshMinimapCtx;
 
 export const sectorDisplay: ReplyHandler<'SectorDisplay', SectorContext> = (ctx, msg) => {
     ctx.world.sectorPlayers = msg.players;
     showSectorDisplay(ctx, msg);
     if (ctx.world.mode === Menu.DroneEncounter) {
-        showDroneEncounter(ctx, msg.sectorDrones?.quantity ?? 0, ctx.ship.shipDrones);
+        ctx.encounter.droneType = msg.sectorDrones?.droneType ?? 'defensive';
+        ctx.encounter.toll = msg.sectorDrones?.toll ?? null;
+        showDroneEncounter(ctx, msg.sectorDrones, ctx.ship.shipDrones);
     }
     refreshMinimap(ctx);
 };

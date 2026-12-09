@@ -22,6 +22,7 @@ export const RefusalReasonSchema = z.enum([
     'encounterOver',
     'noPreviousSector',
     'shipNameRequired',
+    'notTollDrones',
     // resources
     'insufficientTurns',
     'insufficientCredits',

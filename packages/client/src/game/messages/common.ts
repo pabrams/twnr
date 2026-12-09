@@ -18,6 +18,7 @@ export const COMMON = makeDomain('COMMON', {
 
     noShip: '\r\n[br]You do not have a ship.[/br]',
     shipDestroyedByMine: '\r\n[br]*** Your ship was destroyed by a proximity mine ***[/br]',
+    shipDestroyedByDrones: '\r\n[br]*** Your ship was destroyed by a drone ambush ***[/br]',
 
     expGained: '[g]You receive [by]{amount}[/by] experience point(s).[/g]',
     expLost: '[g]You lost [by]{amount}[/by] experience point(s).[/g]',

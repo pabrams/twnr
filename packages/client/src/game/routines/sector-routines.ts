@@ -1,4 +1,4 @@
-import { Menu, type AcceptedReply, Commands, command } from '@twnr/shared';
+import { Menu, type AcceptedReply, type DroneType, Commands, command } from '@twnr/shared';
 import type { GameContext } from '../types.js';
 import { render } from '../renderer.js';
 import {
@@ -203,7 +203,13 @@ registerRoutine('deployDronesInfo', async (ctx) => {
     if (qty === null) return;
     const ownership = await askDeployOwnership(ctx, render(DEFENSES.deployOwnershipPrompt));
     if (ownership === null) return;
-    ctx.io.sendMsg(command(Commands.DeployDrones, { quantity: qty, ownership }));
+    const typeChar = await askChar(ctx, render(DEFENSES.droneTypePrompt), ['d', 'o', 't'], {
+        defaultChar: 'd',
+    });
+    if (typeChar === null) return;
+    const droneType: DroneType =
+        typeChar === 'o' ? 'offensive' : typeChar === 't' ? 'toll' : 'defensive';
+    ctx.io.sendMsg(command(Commands.DeployDrones, { quantity: qty, ownership, droneType }));
 });
 
 registerRoutine('orderStarport', async (ctx) => {

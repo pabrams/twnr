@@ -152,22 +152,17 @@ async function main() {
                 throw new Error(`home sector ${def.homeSector} not in universe`);
             }
 
-            const user = await createUser(
-                def.email,
-                hashPassword(def.password),
-                'player',
-                client,
-            );
+            const user = await createUser(def.email, hashPassword(def.password), 'player', client);
             // Bump token_version to something the previous run's cookies
             // can't possibly hold. `createUser` defaults to 1, so without
             // this an old browser cookie of (user_id=1, tokenVersion=1)
             // would validate against the freshly recreated user 1. The
             // middleware now clears stale cookies on tokenVersion mismatch,
             // so this guarantees a clean handoff back to the login screen.
-            await client.query(
-                `UPDATE users SET token_version = $1 WHERE id = $2`,
-                [Math.floor(Date.now() / 1000), user.id],
-            );
+            await client.query(`UPDATE users SET token_version = $1 WHERE id = $2`, [
+                Math.floor(Date.now() / 1000),
+                user.id,
+            ]);
 
             const playerId = await insertPlayer(
                 def.name,
@@ -227,7 +222,14 @@ async function main() {
             );
 
             // Home-sector deployment: drones, mines, owned planet.
-            await insertSectorDrones(homeSectorDbId, playerId, null, HOME_DRONES, client);
+            await insertSectorDrones(
+                homeSectorDbId,
+                playerId,
+                null,
+                HOME_DRONES,
+                'defensive',
+                client,
+            );
             for (const mineType of ['proximity', 'seeker']) {
                 await client.query(
                     `INSERT INTO sector_mines (sector_id, mine_type, quantity, owner_player_id)

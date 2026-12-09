@@ -29,6 +29,7 @@ export function formatDuration(totalSeconds: number): string {
 
 const DESTROYED_CAUSE_TEMPLATES: Record<DestroyedCause, string> = {
     mine: COMMON.shipDestroyedByMine,
+    drones: COMMON.shipDestroyedByDrones,
 };
 
 export function shipDestroyedLine(cause: DestroyedCause): string {

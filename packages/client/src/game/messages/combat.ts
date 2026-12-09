@@ -12,11 +12,28 @@ export const COMBAT = makeDomain('COMBAT', {
     attackShipDestroyed: "[br]You destroyed {name}'s {ship}![/br]",
 
     droneEncounterIntro: '[br]You have to destroy the drones to remain in this sector.[/br]',
+    tollEncounterIntro:
+        '[br]The drones demand a toll of [by]{toll}[/by] credits for you to remain in this sector.[/br]',
     droneEncounterStatus:
         '[by]Your drones:[/by] [g]{ship}[/g] [by]vs. theirs:[/by] [br]{sector}[/br]',
     droneNoDrones: '[br]You have no drones! You must retreat or surrender.[/br]',
+    droneNoDronesToll: '[br]You have no drones! You must pay the toll, retreat or surrender.[/br]',
     droneEncounterPrompt:
         '\r\n[mg]Option?[/mg] [mg]([/mg][by]A[/by][mg],[/mg][by]D[/by][mg],[/mg][by]I[/by][mg],[/mg][by]R[/by][mg],[/mg][by]S[/by][mg],[/mg][by]?[/by][mg])[/mg] [mg][[/mg][by]?[/by][mg]][/mg] ',
+    tollEncounterPrompt:
+        '\r\n[mg]Option?[/mg] [mg]([/mg][by]A[/by][mg],[/mg][by]D[/by][mg],[/mg][by]I[/by][mg],[/mg][by]R[/by][mg],[/mg][by]S[/by][mg],[/mg][by]T[/by][mg],[/mg][by]?[/by][mg])[/mg] [mg][[/mg][by]?[/by][mg]][/mg] ',
+
+    offensiveAmbush: '[br]The drones in this sector swarm your ship![/br]',
+    ambushLosses:
+        '[g]You lost [by]{shields}[/by] shield(s) and [by]{drones}[/by] drone(s) to the ambush.[/g]',
+    ambushDronesDestroyed:
+        '[g]The attack cost them [by]{destroyed}[/by] drone(s); [by]{remaining}[/by] remain.[/g]',
+
+    tollNotDemanded: '[br]These drones demand no toll.[/br]',
+    tollConfirm:
+        '[by]Pay the toll of {toll} credits?[/by] [mg]([/mg][by]Y[/by]/[by]N[/by][mg])[/mg] [mg][[/mg][by]N[/by][mg]][/mg][by]:[/by] ',
+    tollPaid:
+        '[g]You pay the toll of [by]{paid}[/by] credits. [by]{remaining}[/by] credits remain.[/g]',
 
     droneRoundLost: '[g]You lost [by]{lost}[/by] drone(s).[/g]',
     droneRoundDestroyed: '[g]You destroyed [by]{destroyed}[/by] enemy drones.[/g]',

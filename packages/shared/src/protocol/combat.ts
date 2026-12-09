@@ -21,6 +21,7 @@ import {
     TargetOrDefault,
     BeaconMessage,
     DestroyedCauseSchema,
+    DroneTypeSchema,
 } from './common.js';
 
 export const DeployedMineEntrySchema = z.object({
@@ -44,11 +45,23 @@ export const TrackedSeekerMineEntrySchema = z.object({
 export type TrackedSeekerMineEntry = z.infer<typeof TrackedSeekerMineEntrySchema>;
 
 export const SectorDronesReported = defineEvent('sectorDronesReported', {
-    event: z.enum(['intrusion', 'attacked', 'destroyed', 'retreated']),
+    event: z.enum(['intrusion', 'attacked', 'destroyed', 'retreated', 'ambushed', 'tollPaid']),
     sector: Int,
     dronesLost: Num,
     dronesRemaining: Num,
     intruderName: Str,
+    victimDestroyed: Bool.optional(),
+    tollCredits: Num.optional(),
+});
+
+export const OffensiveDronesAttack = defineEvent('offensiveDronesAttack', {
+    sector: Int,
+    waveSize: Num,
+    shieldsLost: Num,
+    dronesLost: Num,
+    sectorDronesDestroyed: Num,
+    sectorDronesRemaining: Num,
+    destroyed: Bool,
 });
 
 export const SectorMinesReported = defineEvent('sectorMinesReported', {
@@ -152,6 +165,7 @@ export const DeployDrones = defineCommand('deployDrones', {
     request: {
         quantity: TargetOrDefault,
         ownership: Ownership.optional(),
+        droneType: DroneTypeSchema.optional(),
     },
     reply: outcomes({
         ok: {
@@ -176,6 +190,17 @@ export const AttackSectorDrones = defineCommand('attackSectorDrones', {
             repDelta: Num.optional(),
         },
         noShip: {},
+    }),
+});
+
+export const PayDroneToll = defineCommand('payDroneToll', {
+    request: {},
+    reply: outcomes({
+        ok: {
+            paid: Num,
+            creditsRemaining: Num,
+        },
+        encounterOver: {},
     }),
 });
 

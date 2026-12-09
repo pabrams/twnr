@@ -71,6 +71,7 @@ const handlers: HandlerMap = {
 const ENCOUNTER_ALLOWED: ReadonlySet<CommandName> = new Set<CommandName>([
     'AttackSectorDrones',
     'RetreatFromDrones',
+    'PayDroneToll',
     'Surrender',
     'SectorDisplay',
     'ShipInfo',

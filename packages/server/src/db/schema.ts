@@ -97,6 +97,7 @@ export const connectDB = async (): Promise<void> => {
         mine_disruptor_min SMALLINT NOT NULL DEFAULT ${universeConfig.mineDisruptorMin},
         mine_disruptor_max SMALLINT NOT NULL DEFAULT ${universeConfig.mineDisruptorMax},
         limpet_removal_fee INTEGER NOT NULL DEFAULT ${universeConfig.limpetRemovalFee},
+        toll_credits_per_drone INTEGER NOT NULL DEFAULT ${universeConfig.tollCreditsPerDrone},
         respawn_delay_seconds INTEGER NOT NULL DEFAULT ${universeConfig.respawnDelaySeconds},
         colos_to_produce_one_unit_per_hour INTEGER NOT NULL DEFAULT ${universeConfig.colosToProduceOneUnitPerHour},
         daily_reproduction_per_1000_colos INTEGER NOT NULL DEFAULT ${universeConfig.dailyReproductionPer1000Colos},
@@ -158,6 +159,7 @@ export const connectDB = async (): Promise<void> => {
         mine_disruptor_min SMALLINT NOT NULL DEFAULT ${universeConfig.mineDisruptorMin},
         mine_disruptor_max SMALLINT NOT NULL DEFAULT ${universeConfig.mineDisruptorMax},
         limpet_removal_fee INTEGER NOT NULL DEFAULT ${universeConfig.limpetRemovalFee},
+        toll_credits_per_drone INTEGER NOT NULL DEFAULT ${universeConfig.tollCreditsPerDrone},
         respawn_delay_seconds INTEGER NOT NULL DEFAULT ${universeConfig.respawnDelaySeconds},
         colos_to_produce_one_unit_per_hour INTEGER NOT NULL DEFAULT ${universeConfig.colosToProduceOneUnitPerHour},
         daily_reproduction_per_1000_colos INTEGER NOT NULL DEFAULT ${universeConfig.dailyReproductionPer1000Colos},
@@ -610,6 +612,8 @@ export const connectDB = async (): Promise<void> => {
         owner_player_id INTEGER REFERENCES players(id) ON DELETE SET NULL,
         owner_clan_id INTEGER REFERENCES clans(id) ON DELETE SET NULL,
         quantity INTEGER NOT NULL,
+        drone_type VARCHAR(10) NOT NULL DEFAULT 'defensive'
+          CHECK (drone_type IN ('defensive', 'offensive', 'toll')),
         PRIMARY KEY (sector_id),
         CONSTRAINT sector_drones_single_owner_type
           CHECK (NOT (owner_player_id IS NOT NULL AND owner_clan_id IS NOT NULL))

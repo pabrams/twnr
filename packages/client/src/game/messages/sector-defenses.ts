@@ -8,6 +8,8 @@ export const DEFENSES = makeDomain('DEFENSES', {
     deployDronesPrompt: '[g]How many drones do you want defending this sector? [{minInSector}][/g]',
     deployOwnershipPrompt:
         '\r\n[mg]Deploy as ([/mg][by]P[/by][mg]ersonal, [/mg][by]C[/by][mg]lan, [/mg][by]Q[/by][mg]) [/mg][by]?[/by] ',
+    droneTypePrompt:
+        '\r\n[mg]Deployment: ([/mg][by]D[/by][mg])efensive, ([/mg][by]O[/by][mg])ffensive or ([/mg][by]T[/by][mg])oll?[/mg] [mg][[/mg][by]D[/by][mg]][/mg] ',
 
     deployDronesResult:
         '\r\n[bc]Done. You have [by]{ship}[/by] drones in close support and [by]{sector}[/by] defending the sector.[/bc]',
@@ -41,6 +43,12 @@ export const DEFENSES = makeDomain('DEFENSES', {
     alertDestroyed: '[bm]{intruder}[/bm] destroyed all your drones in sector [bc]{sector}[/bc]!',
     alertRetreated:
         'Drones in sector [bc]{sector}[/bc] report [bm]{intruder}[/bm] retreated from the sector.',
+    alertAmbushed:
+        'Your drones ambushed [bm]{intruder}[/bm] in sector [bc]{sector}[/bc]! [by]{lost}[/by] drone(s) were spent; [by]{remaining}[/by] remain.',
+    alertAmbushedKill:
+        'Your drones ambushed and destroyed [bm]{intruder}[/bm] in sector [bc]{sector}[/bc]! [by]{lost}[/by] drone(s) were spent; [by]{remaining}[/by] remain.',
+    alertTollPaid:
+        '[bm]{intruder}[/bm] paid your drones a toll of [by]{toll}[/by] credits in sector [bc]{sector}[/bc].',
     alertMinesDetonated:
         '[bm]{intruder}[/bm] hit [by]{lost}[/by] of your mines in sector [bc]{sector}[/bc]. [by]{remaining}[/by] remain.',
     alertMinesDetonatedKill:

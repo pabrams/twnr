@@ -209,15 +209,24 @@ export const sectorDronesReported: EventHandler<'SectorDronesReported', SectorDe
                 ? DEFENSES.alertDestroyed
                 : msg.event === 'retreated'
                   ? DEFENSES.alertRetreated
-                  : null;
+                  : msg.event === 'ambushed'
+                    ? msg.victimDestroyed
+                        ? DEFENSES.alertAmbushedKill
+                        : DEFENSES.alertAmbushed
+                    : msg.event === 'tollPaid'
+                      ? DEFENSES.alertTollPaid
+                      : null;
     if (tpl) {
         const vars: Record<string, unknown> = {
             intruder: msg.intruderName,
             sector: msg.sector,
         };
-        if (msg.event === 'attacked') {
+        if (msg.event === 'attacked' || msg.event === 'ambushed') {
             vars.lost = msg.dronesLost;
             vars.remaining = msg.dronesRemaining;
+        }
+        if (msg.event === 'tollPaid') {
+            vars.toll = msg.tollCredits ?? 0;
         }
         ctx.io.term.writeln(render(tpl, vars));
     }

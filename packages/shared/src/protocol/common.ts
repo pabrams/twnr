@@ -80,10 +80,16 @@ export const OwnershipInfoSchema = z.discriminatedUnion('kind', [
 
 export type OwnershipInfo = z.infer<typeof OwnershipInfoSchema>;
 
+export const DroneTypeSchema = z.enum(['defensive', 'offensive', 'toll']);
+
+export type DroneType = z.infer<typeof DroneTypeSchema>;
+
 export const SectorDroneInfoSchema = z.object({
     quantity: Num,
     ownerId: IntOrNull,
     ownership: OwnershipInfoSchema,
+    droneType: DroneTypeSchema,
+    toll: Num.optional(),
 });
 
 export type SectorDroneInfo = z.infer<typeof SectorDroneInfoSchema>;
@@ -160,6 +166,6 @@ export type EncounterArrivalData = z.infer<typeof EncounterArrivalSchema>;
 
 export const MineType = z.enum(['proximity', 'seeker']);
 
-export const DestroyedCauseSchema = z.enum(['mine']);
+export const DestroyedCauseSchema = z.enum(['mine', 'drones']);
 
 export type DestroyedCause = z.infer<typeof DestroyedCauseSchema>;

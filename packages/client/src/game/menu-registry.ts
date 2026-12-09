@@ -578,6 +578,13 @@ export const MENU_REGISTRY: MenuEntry[] = [
                 sortOrder: 20,
             },
             {
+                command: 'payDroneToll',
+                keyPattern: 't',
+                label: 'Pay toll',
+                targetMenu: null,
+                sortOrder: 25,
+            },
+            {
                 command: 'surrenderToDrones',
                 keyPattern: 's',
                 label: 'Surrender',

@@ -22,6 +22,19 @@ registerRoutine('retreatFromDrones', (ctx) => {
     ctx.io.sendMsg(command(Commands.RetreatFromDrones, {}));
 });
 
+registerRoutine('payDroneToll', async (ctx) => {
+    echoCommand(ctx, 'payDroneToll');
+    if (ctx.encounter.droneType !== 'toll' || ctx.encounter.toll === null) {
+        ctx.io.term.writeln(render(COMBAT.tollNotDemanded));
+        return;
+    }
+    const ok = await askConfirm(ctx, render(COMBAT.tollConfirm, { toll: ctx.encounter.toll }), {
+        defaultValue: false,
+    });
+    if (!ok) return;
+    ctx.io.sendMsg(command(Commands.PayDroneToll, {}));
+});
+
 registerRoutine('surrenderToDrones', async (ctx) => {
     echoCommand(ctx, 'surrenderToDrones');
     if (ctx.ship.shipDrones > 0) {

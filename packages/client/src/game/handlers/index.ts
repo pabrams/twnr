@@ -88,6 +88,7 @@ const handlers: HandlerMap = {
     [Commands.AttackShip.reply.name]: combat.attackShip,
     [Commands.AttackSectorDrones.reply.name]: combat.attackSectorDrones,
     [Commands.RetreatFromDrones.reply.name]: combat.retreatFromDrones,
+    [Commands.PayDroneToll.reply.name]: combat.payDroneToll,
     [Commands.Surrender.reply.name]: combat.surrender,
     [Commands.SelfDestruct.reply.name]: combat.selfDestruct,
     [Events.ShipAttacked.name]: combat.shipAttacked,
@@ -133,6 +134,7 @@ const handlers: HandlerMap = {
     [Events.SeekerMinePickedUp.name]: sectorDefenses.seekerMinePickedUp,
     [Events.SeekerMineRemoved.name]: sectorDefenses.seekerMineRemoved,
     [Events.SectorDronesReported.name]: sectorDefenses.sectorDronesReported,
+    [Events.OffensiveDronesAttack.name]: combat.offensiveDronesAttack,
     [Events.SectorMinesReported.name]: sectorDefenses.sectorMinesReported,
     [Events.SectorDefensesChanged.name]: sectorDefenses.sectorDefensesChanged,
 

@@ -113,12 +113,19 @@ function payloadLine(payload: MailPayload): string | null {
                       ? DEFENSES.alertAttacked
                       : p.event === 'destroyed'
                         ? DEFENSES.alertDestroyed
-                        : DEFENSES.alertRetreated;
+                        : p.event === 'ambushed'
+                          ? p.victimDestroyed
+                              ? DEFENSES.alertAmbushedKill
+                              : DEFENSES.alertAmbushed
+                          : p.event === 'tollPaid'
+                            ? DEFENSES.alertTollPaid
+                            : DEFENSES.alertRetreated;
             return render(tpl, {
                 intruder: p.intruderName,
                 sector: p.sector,
                 lost: p.dronesLost,
                 remaining: p.dronesRemaining,
+                toll: p.tollCredits ?? 0,
             });
         }
         case 'sectorMinesReported': {
@@ -142,6 +149,12 @@ function payloadLine(payload: MailPayload): string | null {
                 drones: p.dronesLost,
                 shields: p.shieldsLost,
             });
+        case 'offensiveDronesAttack':
+            return (
+                render(COMBAT.offensiveAmbush) +
+                ' ' +
+                render(COMBAT.ambushLosses, { shields: p.shieldsLost, drones: p.dronesLost })
+            );
         case 'shipAttacked': {
             const vars = {
                 attacker: p.attackerName,

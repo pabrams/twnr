@@ -14,7 +14,10 @@ import { deductTurns, fetchMoveTurnContext } from '../turn-logic.js';
 import { hasEnemyDronesInSector } from '../db/queries/drones.js';
 
 import {
+    addCredits,
     adjustReputationAndExperience,
+    deductCredits,
+    getCreditsForUpdate,
     getPlayerRepExpForUpdate,
     getPlayerReputationForUpdate,
     getPreviousSectorNumber,
@@ -32,14 +35,16 @@ import { getSectorDbId } from '../db/queries/sector.js';
 import {
     getSectorDronesRowForUpdate,
     setSectorDroneQuantity,
+    setSectorDroneQuantityAndType,
     setSectorDroneOwnerAndQuantity,
     insertSectorDrones,
     deleteSectorDrones,
     getDeployedDronesByOwner,
     getSectorDroneOwnerJoin,
+    getTollCreditsPerDrone,
 } from '../db/queries/drones.js';
 import { refreshSectorObservation } from '../services/sector-observations.js';
-import { getPlayerClanId, getClanTotalReputation } from '../db/queries/clan.js';
+import { getPlayerClanId, getClanTotalReputation, getClanById } from '../db/queries/clan.js';
 import { pvfigsAttackerDeltas, pvfigsMatchup } from '../services/combat-rewards.js';
 import { formatOwner, ownershipFrom } from '../services/owner-format.js';
 import type { PoolClient } from 'pg';
@@ -106,6 +111,7 @@ export async function serveDeployDrones(
 ): Promise<CommandResult<'DeployDrones'>> {
     let target = data.quantity;
     const ownership: 'personal' | 'clan' = data.ownership ?? 'personal';
+    const droneType = data.droneType ?? 'defensive';
 
     const player = requireOnlinePlayer(playerId);
 
@@ -185,12 +191,20 @@ export async function serveDeployDrones(
                 ownerPlayerArg,
                 ownerClanArg,
                 target,
+                droneType,
                 client,
             );
         } else if (existing) {
-            await setSectorDroneQuantity(sectorDbId, target, client);
+            await setSectorDroneQuantityAndType(sectorDbId, target, droneType, client);
         } else if (target > 0) {
-            await insertSectorDrones(sectorDbId, ownerPlayerArg, ownerClanArg, target, client);
+            await insertSectorDrones(
+                sectorDbId,
+                ownerPlayerArg,
+                ownerClanArg,
+                target,
+                droneType,
+                client,
+            );
         }
 
         return { updatedShipDrones, delta };
@@ -365,6 +379,85 @@ export async function serveAttackSectorDrones(
     return mutateAndReply(resolveAttack, notifyOwnersAndReply);
 }
 
+export async function servePayDroneToll(playerId: number): Promise<CommandResult<'PayDroneToll'>> {
+    const player = requireOnlinePlayer(playerId);
+
+    if (!isInEncounter(playerId)) {
+        return commandRefusal('noEncounter');
+    }
+
+    const sectorDbId = player.sectorId;
+    const playerClanId = await getPlayerClanId(playerId);
+    const perDrone = await getTollCreditsPerDrone(player.universeId);
+
+    const applyToll = async (client: PoolClient, abort: Abort<CommandResult<'PayDroneToll'>>) => {
+        const droneRow = await getSectorDronesRowForUpdate(sectorDbId, client);
+        const friendly =
+            droneRow &&
+            (droneRow.owner_player_id === playerId ||
+                (playerClanId !== null && droneRow.owner_clan_id === playerClanId));
+        if (!droneRow || droneRow.quantity <= 0 || friendly) {
+            // The hostile drones went away while the player was deciding.
+            await leaveEncounter(playerId);
+            throw abort({ outcome: 'encounterOver' });
+        }
+        if (droneRow.drone_type !== 'toll') {
+            throw abort(commandRefusal('notTollDrones'));
+        }
+
+        const toll = droneRow.quantity * perDrone;
+        const credits = await getCreditsForUpdate(playerId, client);
+        if (credits === undefined) throw abort(commandRefusal('noShip'));
+        if (credits < toll) {
+            throw abort(commandRefusal('insufficientCredits', { required: toll, have: credits }));
+        }
+
+        await deductCredits(playerId, toll, client);
+        let recipientId = droneRow.owner_player_id;
+        if (recipientId === null && droneRow.owner_clan_id !== null) {
+            // Clans have no treasury; the toll goes to the clan leader.
+            const clan = await getClanById(droneRow.owner_clan_id, client);
+            recipientId = clan?.leader_id ?? null;
+        }
+        if (recipientId !== null) {
+            await addCredits(recipientId, toll, client);
+        }
+
+        return {
+            toll,
+            creditsRemaining: credits - toll,
+            ownerPlayerId: droneRow.owner_player_id,
+            ownerClanId: droneRow.owner_clan_id,
+            dronesRemaining: droneRow.quantity,
+        };
+    };
+    const notifyAndReply = async (result: Awaited<ReturnType<typeof applyToll>>) => {
+        await leaveEncounter(playerId);
+        await notifyDefenseOwners({
+            ownerPlayerId: result.ownerPlayerId,
+            ownerClanId: result.ownerClanId,
+            excludePlayerId: playerId,
+            event: {
+                type: Events.SectorDronesReported.name,
+                event: 'tollPaid',
+                sector: player.sector,
+                dronesLost: 0,
+                dronesRemaining: result.dronesRemaining,
+                intruderName: player.name,
+                tollCredits: result.toll,
+            },
+            mailSubject: 'Deployed Drones',
+            mailKind: 'drones_toll',
+        });
+        return {
+            outcome: 'ok' as const,
+            paid: result.toll,
+            creditsRemaining: result.creditsRemaining,
+        };
+    };
+    return mutateAndReply(applyToll, notifyAndReply);
+}
+
 export async function serveSurrender(playerId: number): Promise<CommandResult<'Surrender'>> {
     const player = requireOnlinePlayer(playerId);
 
@@ -455,7 +548,7 @@ export async function serveRetreatFromDrones(
 
     const arrival = await arriveInSector(playerId);
     if (arrival.kind === 'destroyed') {
-        return { outcome: 'destroyed', cause: 'mine' };
+        return { outcome: 'destroyed', cause: arrival.cause };
     }
 
     if (turnResult.turnsUsed) {
@@ -482,6 +575,7 @@ export const sectorDronesHandlers = {
     DeployDrones: serveDeployDrones,
     AttackSectorDrones: serveAttackSectorDrones,
     RetreatFromDrones: serveRetreatFromDrones,
+    PayDroneToll: servePayDroneToll,
     Surrender: serveSurrender,
     ListDeployedDrones: serveListDeployedDrones,
 } satisfies HandlerSlice;

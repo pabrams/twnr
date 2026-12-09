@@ -11,6 +11,7 @@ import type {
     ShipCatalogEntry,
     PlanetCatalogEntry,
     PortInfo,
+    DroneType,
 } from '@twnr/shared';
 import { Menu } from '@twnr/shared';
 import type { Minimap } from './minimap.js';
@@ -115,6 +116,8 @@ export interface AutopilotState {
 
 export interface EncounterState {
     ownerName: string;
+    droneType: DroneType;
+    toll: number | null;
 }
 
 /** Lazily fetched session caches; class0Prices instead arrives with DockResult / DockStarbaseResult. */

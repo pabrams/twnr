@@ -1,5 +1,6 @@
 import { Menu, Commands, command } from '@twnr/shared';
 import { echoCommand } from '../display.js';
+import { encounterCommandLabel } from '../display-combat.js';
 import { render } from '../renderer.js';
 import { HELP } from '../messages/index.js';
 import { registerRoutine } from './types.js';
@@ -41,6 +42,7 @@ registerRoutine('helpMenu', (ctx) => {
     for (const cmd of menu.commands) {
         const k = cmd.keyPattern;
         if (k === '?') continue;
+        if (cmd.command === 'payDroneToll' && ctx.encounter.droneType !== 'toll') continue;
         const display =
             k === '<enter>'
                 ? '↵'
@@ -49,7 +51,12 @@ registerRoutine('helpMenu', (ctx) => {
                   : k.startsWith('<')
                     ? k
                     : k.toUpperCase();
-        term.writeln(render(HELP.lineKey, { key: display, text: cmd.label }));
+        term.writeln(
+            render(HELP.lineKey, {
+                key: display,
+                text: encounterCommandLabel(ctx, cmd.command, cmd.label),
+            }),
+        );
     }
 });
 

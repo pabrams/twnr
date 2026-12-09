@@ -38,11 +38,17 @@ async function sectorDbId(sectorNumber) {
     return res.rows[0].id;
 }
 
-async function placeDrones(sectorNumber, owner, quantity) {
+async function placeDrones(sectorNumber, owner, quantity, droneType = 'defensive') {
     await pool.query(
-        `INSERT INTO sector_drones (sector_id, owner_player_id, owner_clan_id, quantity) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (sector_id) DO UPDATE SET owner_player_id = $2, owner_clan_id = $3, quantity = $4`,
-        [await sectorDbId(sectorNumber), owner.playerId ?? null, owner.clanId ?? null, quantity],
+        `INSERT INTO sector_drones (sector_id, owner_player_id, owner_clan_id, quantity, drone_type) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (sector_id) DO UPDATE SET owner_player_id = $2, owner_clan_id = $3, quantity = $4, drone_type = $5`,
+        [
+            await sectorDbId(sectorNumber),
+            owner.playerId ?? null,
+            owner.clanId ?? null,
+            quantity,
+            droneType,
+        ],
     );
 }
 
@@ -720,6 +726,294 @@ describe('Encounter persistence and command gate', () => {
         } finally {
             if (target) await clearDrones(target);
             if (ws) await closeWS(ws);
+        }
+    });
+});
+
+describe('Drone deployment types', () => {
+    async function creditsOf(playerId) {
+        const res = await pool.query('SELECT credits FROM players WHERE id = $1', [playerId]);
+        return res.rows[0].credits;
+    }
+
+    async function droneRow(sectorNumber) {
+        const res = await pool.query(
+            'SELECT quantity, drone_type FROM sector_drones WHERE sector_id = $1',
+            [await sectorDbId(sectorNumber)],
+        );
+        return res.rows[0];
+    }
+
+    it('deploys a typed stack, shows it in the sector display, and redeploy changes the type', async () => {
+        const p = await createPlayer(`typ_p_${Date.now()}`, 1, 10);
+        const { ws, ready } = await connectWS({ token: p.token, universeId: UNIVERSE_ID });
+        await ready;
+        let target;
+        try {
+            target = await emptyNeighbourOf(ws);
+            const moved = await wsRequest(
+                ws,
+                { type: Commands.Move.name, sector: target },
+                Commands.Move.reply.name,
+            );
+            assert.equal(moved.outcome, 'success');
+
+            const deployed = await wsRequest(
+                ws,
+                { type: Commands.DeployDrones.name, quantity: 5, droneType: 'toll' },
+                Commands.DeployDrones.reply.name,
+            );
+            assert.equal(deployed.outcome, 'ok');
+            assert.equal((await droneRow(target)).drone_type, 'toll');
+
+            const disp = await wsRequest(
+                ws,
+                { type: Commands.SectorDisplay.name },
+                Commands.SectorDisplay.reply.name,
+            );
+            assert.equal(disp.sectorDrones.droneType, 'toll');
+            assert.equal(disp.sectorDrones.toll, 5 * 100);
+
+            const redeployed = await wsRequest(
+                ws,
+                { type: Commands.DeployDrones.name, quantity: 5, droneType: 'offensive' },
+                Commands.DeployDrones.reply.name,
+            );
+            assert.equal(redeployed.outcome, 'ok');
+            assert.equal((await droneRow(target)).drone_type, 'offensive');
+
+            const dispAgain = await wsRequest(
+                ws,
+                { type: Commands.SectorDisplay.name },
+                Commands.SectorDisplay.reply.name,
+            );
+            assert.equal(dispAgain.sectorDrones.droneType, 'offensive');
+            assert.equal(dispAgain.sectorDrones.toll, undefined);
+        } finally {
+            if (target) await clearDrones(target);
+            await closeWS(ws);
+        }
+    });
+
+    it('resolves a toll encounter by paying; credits move to the owner and the owner is told', async () => {
+        const intruder = await createPlayer(`toll_in_${Date.now()}`, 1, 10);
+        const owner = await createPlayer(`toll_own_${Date.now()}`, 3);
+        const { ws, ready } = await connectWS({ token: intruder.token, universeId: UNIVERSE_ID });
+        const { ws: wsO, ready: readyO } = await connectWS({
+            token: owner.token,
+            universeId: UNIVERSE_ID,
+        });
+        await ready;
+        await readyO;
+        let target;
+        try {
+            target = await emptyNeighbourOf(ws);
+            await placeDrones(target, { playerId: owner.id }, 3, 'toll');
+
+            const intrusion = waitForMsg(wsO, Events.SectorDronesReported.name);
+            const moved = await wsRequest(
+                ws,
+                { type: Commands.Move.name, sector: target },
+                Commands.Move.reply.name,
+            );
+            assert.equal(moved.outcome, 'encounter');
+            assert.equal(moved.sectorDrones.droneType, 'toll');
+            assert.equal(moved.sectorDrones.toll, 300);
+            await intrusion;
+
+            const before = await creditsOf(owner.id);
+            const alert = waitForMsg(wsO, Events.SectorDronesReported.name);
+            const paid = await wsRequest(
+                ws,
+                { type: Commands.PayDroneToll.name },
+                Commands.PayDroneToll.reply.name,
+            );
+            assert.equal(paid.outcome, 'ok');
+            assert.equal(paid.paid, 300);
+            assert.equal(paid.creditsRemaining, 10000 - 300);
+            assert.equal(await creditsOf(owner.id), before + 300);
+
+            const msg = await alert;
+            assert.equal(msg.event, 'tollPaid');
+            assert.equal(msg.tollCredits, 300);
+            assert.equal(msg.sector, target);
+
+            const flag = await pool.query('SELECT in_drone_encounter FROM players WHERE id = $1', [
+                intruder.id,
+            ]);
+            assert.equal(flag.rows[0].in_drone_encounter, false);
+
+            const mail = await pool.query(
+                `SELECT 1 FROM messages WHERE recipient_player_id = $1 AND kind = 'drones_toll'`,
+                [owner.id],
+            );
+            assert.equal(mail.rows.length, 1);
+
+            // The drones stay; the payer may remain but the stack is untouched.
+            assert.equal((await droneRow(target)).quantity, 3);
+        } finally {
+            if (target) await clearDrones(target);
+            await closeWS(ws);
+            await closeWS(wsO);
+        }
+    });
+
+    it('refuses the toll when the intruder cannot afford it', async () => {
+        const intruder = await createPlayer(`tollp_in_${Date.now()}`, 1, 10);
+        const owner = await createPlayer(`tollp_own_${Date.now()}`, 3);
+        const { ws, ready } = await connectWS({ token: intruder.token, universeId: UNIVERSE_ID });
+        await ready;
+        let target;
+        try {
+            target = await emptyNeighbourOf(ws);
+            await placeDrones(target, { playerId: owner.id }, 3, 'toll');
+            const moved = await wsRequest(
+                ws,
+                { type: Commands.Move.name, sector: target },
+                Commands.Move.reply.name,
+            );
+            assert.equal(moved.outcome, 'encounter');
+
+            await pool.query('UPDATE players SET credits = 50 WHERE id = $1', [intruder.id]);
+            const res = await wsRequest(
+                ws,
+                { type: Commands.PayDroneToll.name },
+                Commands.PayDroneToll.reply.name,
+            );
+            assert.equal(res.outcome, 'refused');
+            assert.equal(res.reason, 'insufficientCredits');
+            assert.equal(res.detail.required, 300);
+            assert.equal(res.detail.have, 50);
+        } finally {
+            if (target) await clearDrones(target);
+            await closeWS(ws);
+        }
+    });
+
+    it('refuses a toll payment to defensive drones', async () => {
+        const intruder = await createPlayer(`tolld_in_${Date.now()}`, 1, 10);
+        const owner = await createPlayer(`tolld_own_${Date.now()}`, 3);
+        const { ws, ready } = await connectWS({ token: intruder.token, universeId: UNIVERSE_ID });
+        await ready;
+        let target;
+        try {
+            target = await emptyNeighbourOf(ws);
+            await placeDrones(target, { playerId: owner.id }, 3);
+            const moved = await wsRequest(
+                ws,
+                { type: Commands.Move.name, sector: target },
+                Commands.Move.reply.name,
+            );
+            assert.equal(moved.outcome, 'encounter');
+
+            const res = await wsRequest(
+                ws,
+                { type: Commands.PayDroneToll.name },
+                Commands.PayDroneToll.reply.name,
+            );
+            assert.equal(res.outcome, 'refused');
+            assert.equal(res.reason, 'notTollDrones');
+        } finally {
+            if (target) await clearDrones(target);
+            await closeWS(ws);
+        }
+    });
+
+    it('offensive drones attack on entry; a survivable wave is wiped out and the owner alerted', async () => {
+        const intruder = await createPlayer(`amb_in_${Date.now()}`, 1, 10);
+        const owner = await createPlayer(`amb_own_${Date.now()}`, 3);
+        const { ws, ready } = await connectWS({ token: intruder.token, universeId: UNIVERSE_ID });
+        const { ws: wsO, ready: readyO } = await connectWS({
+            token: owner.token,
+            universeId: UNIVERSE_ID,
+        });
+        await ready;
+        await readyO;
+        let target;
+        try {
+            target = await emptyNeighbourOf(ws);
+            await placeDrones(target, { playerId: owner.id }, 3, 'offensive');
+
+            const ambushEvent = waitForMsg(ws, Events.OffensiveDronesAttack.name);
+            const ownerAlert = waitForMsg(wsO, Events.SectorDronesReported.name);
+            const moved = await wsRequest(
+                ws,
+                { type: Commands.Move.name, sector: target },
+                Commands.Move.reply.name,
+            );
+            // The whole wave died against the ship's drones: no encounter remains.
+            assert.equal(moved.outcome, 'success');
+
+            const ev = await ambushEvent;
+            assert.equal(ev.waveSize, 3);
+            assert.equal(ev.dronesLost, 3);
+            assert.equal(ev.sectorDronesDestroyed, 3);
+            assert.equal(ev.sectorDronesRemaining, 0);
+            assert.equal(ev.destroyed, false);
+
+            const alert = await ownerAlert;
+            assert.equal(alert.event, 'ambushed');
+            assert.equal(alert.victimDestroyed, false);
+            assert.equal(alert.dronesRemaining, 0);
+
+            assert.equal(await droneRow(target), undefined);
+            const ship = await pool.query(
+                'SELECT drones FROM ships WHERE id = (SELECT ship_id FROM players WHERE id = $1)',
+                [intruder.id],
+            );
+            assert.equal(ship.rows[0].drones, 7);
+
+            const mail = await pool.query(
+                `SELECT 1 FROM messages WHERE recipient_player_id = $1 AND kind = 'drones_ambush'`,
+                [owner.id],
+            );
+            assert.equal(mail.rows.length, 1);
+        } finally {
+            if (target) await clearDrones(target);
+            await closeWS(ws);
+            await closeWS(wsO);
+        }
+    });
+
+    it('an overwhelming offensive wave destroys the ship; survivors hold the sector', async () => {
+        const intruder = await createPlayer(`ambk_in_${Date.now()}`, 1, 5);
+        const owner = await createPlayer(`ambk_own_${Date.now()}`, 3);
+        const { ws, ready } = await connectWS({ token: intruder.token, universeId: UNIVERSE_ID });
+        await ready;
+        let target;
+        try {
+            target = await emptyNeighbourOf(ws);
+            await placeDrones(target, { playerId: owner.id }, 50, 'offensive');
+
+            const closed = new Promise((resolve) =>
+                ws.on('close', (code, reason) => resolve(reason.toString())),
+            );
+            const moved = await wsRequest(
+                ws,
+                { type: Commands.Move.name, sector: target },
+                Commands.Move.reply.name,
+            );
+            assert.equal(moved.outcome, 'destroyed');
+            assert.equal(moved.cause, 'drones');
+            assert.match(await closed, /Ship destroyed/);
+
+            assert.equal((await droneRow(target)).quantity, 45);
+            const row = await pool.query('SELECT ship_id FROM players WHERE id = $1', [
+                intruder.id,
+            ]);
+            assert.equal(row.rows[0].ship_id, null);
+
+            const evt = await pool.query(
+                `SELECT payload FROM game_events
+                 WHERE kind = 'player_ship_destroyed_by_sector_defenses'
+                   AND payload->>'defenseType' = 'drones'
+                 ORDER BY id DESC LIMIT 1`,
+            );
+            assert.equal(evt.rows.length, 1);
+            assert.equal(evt.rows[0].payload.victim.playerId, intruder.id);
+        } finally {
+            if (target) await clearDrones(target);
+            await closeWS(ws);
         }
     });
 });

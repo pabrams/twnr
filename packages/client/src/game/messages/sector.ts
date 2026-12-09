@@ -7,9 +7,11 @@ export const SECTOR = makeDomain('SECTOR', {
     portUnderConstruction:
         '[mg]Port[/mg]    [by]:[/by] [bc]{name}[/bc][by],[/by] [mg]Class[/mg] [bc]{class}[/bc] [mg]([/mg][bw]{label}[/bw][mg])[/mg] [by]([/by][br]Under Construction - {days} days left[/br][by])[/by]',
 
-    dronesYours: '[mg]Drones[/mg]  [by]:[/by] [bc]{qty}[/bc] [mg](yours)[/mg]',
-    dronesYourClan: '[mg]Drones[/mg]  [by]:[/by] [bc]{qty}[/bc] [mg](belong to your clan)[/mg]',
-    dronesEnemy: '[mg]Drones[/mg]  [by]:[/by] [bc]{qty}[/bc] [by]({ownership})[/by]',
+    dronesYours: '[mg]Drones[/mg]  [by]:[/by] [bc]{qty}[/bc] [y][{type}][/y] [mg](yours)[/mg]',
+    dronesYourClan:
+        '[mg]Drones[/mg]  [by]:[/by] [bc]{qty}[/bc] [y][{type}][/y] [mg](belong to your clan)[/mg]',
+    dronesEnemy:
+        '[mg]Drones[/mg]  [by]:[/by] [bc]{qty}[/bc] [y][{type}][/y] [by]({ownership})[/by]',
     ownershipClan: '[g]owned by clan[/g] [bc]#{num}[/bc][by]:[/by] [bc]{name}[/bc]',
     ownershipPlayer: 'belong to {name}',
     ownershipYours: '[mg]yours[/mg]',

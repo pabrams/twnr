@@ -2,6 +2,7 @@ import { Events } from '@twnr/shared';
 import { requireOnlinePlayer } from '../state/players.js';
 import { closeDestroyedSession } from '../state/messaging.js';
 import { resolveMinesOnEntry } from './mine-encounter.js';
+import { resolveOffensiveDrones } from './drone-ambush.js';
 import { refreshSectorObservation } from './sector-observations.js';
 import { buildSectorDisplayData } from './sector-display.js';
 import { enterEncounter } from './encounter.js';
@@ -12,7 +13,7 @@ import { notifyDefenseOwners } from './defense-owners.js';
 type SectorData = Awaited<ReturnType<typeof buildSectorDisplayData>>;
 
 export type Arrival =
-    | { kind: 'destroyed' }
+    | { kind: 'destroyed'; cause: 'mine' | 'drones' }
     | {
           kind: 'encounter';
           sectorData: SectorData;
@@ -24,9 +25,9 @@ export type Arrival =
 
 /**
  * Everything that happens on entering a sector, however the player got there:
- * mines detonate, a destroyed ship closes the session, observations refresh,
- * and hostile drones start an encounter (notifying their owner).
- * The caller must have moved the player (player.sector/sectorId) first.
+ * mines detonate, offensive drones attack, a destroyed ship closes the session,
+ * observations refresh, and hostile drones start an encounter (notifying their
+ * owner). The caller must have moved the player (player.sector/sectorId) first.
  */
 export async function arriveInSector(playerId: number): Promise<Arrival> {
     const player = requireOnlinePlayer(playerId);
@@ -35,7 +36,16 @@ export async function arriveInSector(playerId: number): Promise<Arrival> {
     await refreshSectorObservation(playerId, player.sectorId);
     if (mineOutcome.destroyed) {
         closeDestroyedSession(playerId, 'Ship destroyed');
-        return { kind: 'destroyed' };
+        return { kind: 'destroyed', cause: 'mine' };
+    }
+
+    const ambush = await resolveOffensiveDrones(playerId);
+    if (ambush) {
+        await refreshSectorObservation(playerId, player.sectorId);
+        if (ambush.destroyed) {
+            closeDestroyedSession(playerId, 'Ship destroyed');
+            return { kind: 'destroyed', cause: 'drones' };
+        }
     }
 
     const sectorData = await buildSectorDisplayData(playerId, player.sector);

@@ -40,7 +40,13 @@ export async function getPortConstructionForSector(
 export async function getSectorDrones(
     sectorNumber: number,
     universeId: number,
-): Promise<{ quantity: number; ownerId: number | null; ownership: OwnershipInfo } | null> {
+): Promise<{
+    quantity: number;
+    ownerId: number | null;
+    ownership: OwnershipInfo;
+    droneType: import('@twnr/shared').DroneType;
+    toll?: number;
+} | null> {
     return getSectorDroneDisplayInfo(sectorNumber, universeId);
 }
 
