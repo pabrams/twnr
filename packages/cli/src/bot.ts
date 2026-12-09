@@ -2,42 +2,22 @@
 // library, and runs it with the shared engine. Output is plain text lines.
 
 import { WebSocket } from 'ws';
-import { Commands, ScriptSchema, scriptsOnEnvelope, startScript } from '@twnr/shared';
+import {
+    Commands,
+    ScriptSchema,
+    formatScriptEvent,
+    scriptsOnEnvelope,
+    startScript,
+} from '@twnr/shared';
 import type {
     ClientEnvelope,
     Script,
-    ScriptEvent,
     ScriptHost,
     ScriptsState,
     ServerEnvelope,
 } from '@twnr/shared';
 import type { Session } from './session.js';
 import { AUTH_COOKIE_NAME, toWsUrl } from './connect.js';
-
-function formatEvent(ev: ScriptEvent): string {
-    switch (ev.kind) {
-        case 'armed':
-            return `[${ev.script}] armed`;
-        case 'stopped':
-            return `[${ev.script}] stopped`;
-        case 'finished':
-            return `[${ev.script}] finished`;
-        case 'print':
-            return `[${ev.script}] ${ev.text}`;
-        case 'sending': {
-            const args = Object.entries(ev.args)
-                .map(([k, v]) => `${k}: ${String(v)}`)
-                .join(', ');
-            return `[${ev.script}] -> ${ev.command}${args ? ` (${args})` : ''}`;
-        }
-        case 'badCommand':
-            return `[${ev.script}] unknown command "${ev.command}"`;
-        case 'timedOut':
-            return `[${ev.script}] timed out waiting for ${ev.waitType}`;
-        case 'refused':
-            return `[${ev.script}] ${ev.replyType} refused: ${ev.reason}`;
-    }
-}
 
 function resolveParams(script: Script, given: Record<string, string>): Record<string, unknown> {
     const params: Record<string, unknown> = { ...given };
@@ -82,7 +62,7 @@ export async function runBot(
             if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
         },
         print: (ev) => {
-            process.stdout.write(tag + formatEvent(ev) + '\n');
+            process.stdout.write(tag + formatScriptEvent(ev) + '\n');
             if (ev.kind === 'stopped' || ev.kind === 'finished') {
                 // Give the last send's reply a beat to land in the server log, then leave.
                 setTimeout(() => {

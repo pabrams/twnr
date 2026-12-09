@@ -44,6 +44,22 @@ export async function getFirstUniverseId(db: Queryable = pool): Promise<number |
     return res.rows[0]?.id ?? null;
 }
 
+export async function listUniverseIds(db: Queryable = pool): Promise<number[]> {
+    const res = await db.query<{ id: number }>('SELECT id FROM universes ORDER BY id');
+    return res.rows.map((r) => r.id);
+}
+
+export async function getUniverseBotSpecs(
+    universeId: number,
+    db: Queryable = pool,
+): Promise<unknown> {
+    const res = await db.query<{ bots: unknown }>(
+        'SELECT bots FROM universe_settings WHERE universe_id = $1',
+        [universeId],
+    );
+    return res.rows[0]?.bots ?? [];
+}
+
 export type UniverseBasicInfoRow = {
     id: number;
     name: string;
@@ -136,7 +152,7 @@ export async function snapshotTemplateForUniverse(
             respawn_delay_seconds, colos_to_produce_one_unit_per_hour,
             daily_reproduction_per_1000_colos,
             sector_count, warp_dist, two_way_pct, port_spawn_density,
-            wormholes_always_two_way
+            wormholes_always_two_way, bots
          )
          SELECT $1, max_planets_per_sector, planet_collision_likelihood,
                 planet_collision_min_hours, planet_collision_max_hours,
@@ -154,7 +170,7 @@ export async function snapshotTemplateForUniverse(
                 respawn_delay_seconds, colos_to_produce_one_unit_per_hour,
                 daily_reproduction_per_1000_colos,
                 sector_count, warp_dist, two_way_pct, port_spawn_density,
-                wormholes_always_two_way
+                wormholes_always_two_way, bots
          FROM universe_template WHERE name = $2
          ON CONFLICT (universe_id) DO NOTHING`,
         [universeId, templateName],

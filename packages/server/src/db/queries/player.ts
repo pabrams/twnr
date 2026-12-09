@@ -296,6 +296,27 @@ export async function insertPlayer(
     return res.rows[0].id;
 }
 
+export type BotPlayerRow = {
+    id: number;
+    name: string;
+    user_id: number;
+    token_version: number;
+};
+
+export async function listBotPlayers(
+    universeId: number,
+    db: Queryable = pool,
+): Promise<BotPlayerRow[]> {
+    const res = await db.query<BotPlayerRow>(
+        `SELECT p.id, p.name, p.user_id, u.token_version
+         FROM players p JOIN users u ON u.id = p.user_id
+         WHERE p.universe_id = $1 AND p.is_bot
+         ORDER BY p.id`,
+        [universeId],
+    );
+    return res.rows;
+}
+
 export async function setPlayerShipId(
     playerId: number,
     shipId: number,

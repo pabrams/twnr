@@ -26,6 +26,32 @@ export type ScriptEvent = { script: string } & (
     | { kind: 'refused'; replyType: string; reason: string }
 );
 
+/** Default plain-text rendering of a script event, for hosts without their own styling. */
+export function formatScriptEvent(ev: ScriptEvent): string {
+    switch (ev.kind) {
+        case 'armed':
+            return `[${ev.script}] armed`;
+        case 'stopped':
+            return `[${ev.script}] stopped`;
+        case 'finished':
+            return `[${ev.script}] finished`;
+        case 'print':
+            return `[${ev.script}] ${ev.text}`;
+        case 'sending': {
+            const args = Object.entries(ev.args)
+                .map(([k, v]) => `${k}: ${String(v)}`)
+                .join(', ');
+            return `[${ev.script}] -> ${ev.command}${args ? ` (${args})` : ''}`;
+        }
+        case 'badCommand':
+            return `[${ev.script}] unknown command "${ev.command}"`;
+        case 'timedOut':
+            return `[${ev.script}] timed out waiting for ${ev.waitType}`;
+        case 'refused':
+            return `[${ev.script}] ${ev.replyType} refused: ${ev.reason}`;
+    }
+}
+
 export type ScriptHost = {
     send: (msg: ClientEnvelope) => void;
     print: (event: ScriptEvent) => void;

@@ -6,6 +6,7 @@ import { planetConfigs } from '../planet-config.js';
 import { universeConfig } from '@twnr/shared';
 import type { ShipConfig } from '@twnr/shared';
 import { loadJsonFile } from '../util/load-json.js';
+import { BotSpecListSchema } from '../bot-config.js';
 
 const HardwareItemSchema = z.object({
     name: z.string(),
@@ -19,6 +20,7 @@ type HardwareItem = z.infer<typeof HardwareItemSchema>;
 
 const StockTemplateMetaSchema = z.object({
     starter_ship_slug: z.string(),
+    bots: BotSpecListSchema.default([]),
 });
 
 const STOCK_TEMPLATE_DIR = path.join(process.cwd(), 'config', 'templates', 'stock');
@@ -102,7 +104,8 @@ export const connectDB = async (): Promise<void> => {
         warp_dist JSONB NOT NULL DEFAULT '${JSON.stringify(universeConfig.warpDist)}'::jsonb,
         two_way_pct SMALLINT NOT NULL DEFAULT ${universeConfig.twoWayPct},
         port_spawn_density SMALLINT NOT NULL DEFAULT ${universeConfig.portSpawnDensity},
-        wormholes_always_two_way BOOLEAN NOT NULL DEFAULT ${universeConfig.wormholesAlwaysTwoWay}
+        wormholes_always_two_way BOOLEAN NOT NULL DEFAULT ${universeConfig.wormholesAlwaysTwoWay},
+        bots JSONB NOT NULL DEFAULT '[]'::jsonb
       );
 
       CREATE TABLE IF NOT EXISTS universes (
@@ -162,7 +165,8 @@ export const connectDB = async (): Promise<void> => {
         warp_dist JSONB NOT NULL DEFAULT '${JSON.stringify(universeConfig.warpDist)}'::jsonb,
         two_way_pct SMALLINT NOT NULL DEFAULT ${universeConfig.twoWayPct},
         port_spawn_density SMALLINT NOT NULL DEFAULT ${universeConfig.portSpawnDensity},
-        wormholes_always_two_way BOOLEAN NOT NULL DEFAULT ${universeConfig.wormholesAlwaysTwoWay}
+        wormholes_always_two_way BOOLEAN NOT NULL DEFAULT ${universeConfig.wormholesAlwaysTwoWay},
+        bots JSONB NOT NULL DEFAULT '[]'::jsonb
       );
 
       CREATE TABLE IF NOT EXISTS sectors (
@@ -890,7 +894,8 @@ export const connectDB = async (): Promise<void> => {
                  warp_dist = $16::jsonb,
                  two_way_pct = $17,
                  port_spawn_density = $18,
-                 wormholes_always_two_way = $19
+                 wormholes_always_two_way = $19,
+                 bots = $20::jsonb
              WHERE name = 'stock'`,
             [
                 universeConfig.startingCredits,
@@ -912,6 +917,7 @@ export const connectDB = async (): Promise<void> => {
                 universeConfig.twoWayPct,
                 universeConfig.portSpawnDensity,
                 universeConfig.wormholesAlwaysTwoWay,
+                JSON.stringify(stockTemplateMeta.bots),
             ],
         );
 

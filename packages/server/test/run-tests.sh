@@ -20,6 +20,7 @@ export JWT_SECRET="test-jwt-secret"
 export ADMIN_API_KEY="test-admin-key"
 export WS_ALLOWED_ORIGINS="http://localhost:3001"
 export DISABLE_RATE_LIMIT=1
+export DISABLE_BOTS=1
 export PORT=3001
 
 PROJECT_ROOT="$(pwd)"

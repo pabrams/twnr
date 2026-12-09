@@ -34,6 +34,7 @@ import { countSectorsInUniverse, getStarbaseSectorNumber } from './db/queries/se
 import { tryRespawnPlayer } from './services/respawn.js';
 import { grantStartingShip } from './services/starting-ship.js';
 import { startHourlyScheduler, stopHourlyScheduler } from './services/hourly-jobs.js';
+import { startBotSupervisor, stopBotSupervisor } from './services/bot-supervisor.js';
 import { sendStatsSnapshot } from './services/stats-snapshot.js';
 import { leaveEncounter } from './services/encounter.js';
 import { hasEnemyDronesInSector } from './db/queries/drones.js';
@@ -395,6 +396,7 @@ export async function startServer() {
             }
             process.exitCode = 1;
             stopHourlyScheduler();
+            stopBotSupervisor();
             server.close();
             wss.close();
             void pool.end();
@@ -405,6 +407,9 @@ export async function startServer() {
         server.listen(port, () => {
             console.log(`Server listening on port ${port}`);
             startHourlyScheduler();
+            startBotSupervisor(port).catch((err) => {
+                console.error('Bot supervisor failed to start:', err);
+            });
         });
     } catch (error) {
         console.error('Error during server startup:', error);

@@ -1,3 +1,7 @@
 {
-  "starter_ship_slug": "Vulpeculan Cruiser"
+    "starter_ship_slug": "Vulpeculan Cruiser",
+    "bots": [
+        { "script": "wanderer", "count": 2 },
+        { "script": "trader", "count": 1 }
+    ]
 }
