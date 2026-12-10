@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# One-command redeploy: push local commits, SSH to the VM, pull, rebuild,
-# and tail logs. Run from the repo root on your dev machine.
+# One-command redeploy: build the app image locally, ship it to the VM,
+# and restart the stack there. Run from the repo root on your dev machine.
+# The VM (e2-micro, 1GB RAM) never builds; it only loads and runs the image.
 #
 # Usage:
 #   ./deploy/redeploy.sh [--skip-push] [--no-tail] [--reset-db] [--seed]
@@ -17,6 +18,7 @@ ZONE="us-central1-a"
 INSTANCE="twnr"
 COMPOSE_FILE="docker-compose.production.yml"
 ENV_FILE=".env.production"
+IMAGE="twnr-app:latest"
 
 skip_push=0
 tail_logs=1
@@ -39,6 +41,12 @@ if [[ "$skip_push" -eq 0 ]]; then
   git push origin "$branch"
 fi
 
+echo "==> Building $IMAGE locally"
+docker build -t "$IMAGE" .
+
+echo "==> Shipping $IMAGE to $INSTANCE"
+docker save "$IMAGE" | gzip | gcloud compute ssh "$INSTANCE" --zone="$ZONE" --command="docker load"
+
 echo "==> Redeploying on $INSTANCE ($ZONE)"
 
 gcloud compute ssh "$INSTANCE" --zone="$ZONE" --command="bash -s" <<EOF
@@ -57,7 +65,6 @@ compose() {
     compose -f $COMPOSE_FILE "\$@"
 }
 compose down --remove-orphans
-compose build app
 
 # Bring up just the db first if we need to run pre-app data ops.
 if [[ "$reset_db" -eq 1 || "$seed_universe" -eq 1 ]]; then
@@ -81,6 +88,7 @@ if [[ "$seed_universe" -eq 1 ]]; then
 fi
 
 compose up -d
+docker image prune -f >/dev/null
 docker ps --format 'table {{.Names}}\t{{.Status}}'
 
 if [[ "$tail_logs" -eq 1 ]]; then
