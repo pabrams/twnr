@@ -40,7 +40,7 @@ function processKeystroke(ctx: GameContext, ev: KeystrokeEvent) {
     }
     if (ev.isEnter) {
         ctx.io.term.writeln('');
-        onInput(ctx, ctx.input.inputAssembly.trim());
+        void onInput(ctx, ctx.input.inputAssembly.trim());
         ctx.input.inputAssembly = '';
         return;
     }
@@ -60,19 +60,27 @@ function processKeystroke(ctx: GameContext, ev: KeystrokeEvent) {
     if (validity === false) return;
     if (ctx.input.inputAssembly === '' && validity === 'single') {
         ctx.io.term.writeln('');
-        onInput(ctx, ev.key.toLowerCase());
+        void onInput(ctx, ev.key.toLowerCase());
     } else {
         ctx.input.inputAssembly += ev.key;
         ctx.io.term.write(ev.key);
     }
 }
 
+/**
+ * Input may dispatch only when a parked ask* prompt will take it, or when the client is
+ * idle (no command awaiting its reply, no routine mid-run).
+ */
+function isGateOpen(ctx: GameContext): boolean {
+    return ctx.input.pendingResolver !== null || (!ctx.input.inFlight && !ctx.input.routineRunning);
+}
+
 export function drainInputQueue(ctx: GameContext) {
-    while (!ctx.input.inFlight && ctx.input.userInputBuffer.length > 0) {
+    while (isGateOpen(ctx) && ctx.input.userInputBuffer.length > 0) {
         const head = ctx.input.userInputBuffer.shift()!;
         processKeystroke(ctx, head);
     }
-    while (!ctx.input.inFlight && ctx.input.inputQueue.length > 0) {
+    while (isGateOpen(ctx) && ctx.input.inputQueue.length > 0) {
         const head = ctx.input.inputQueue[0];
         const isSpecial = head.isEnter || head.isBackspace;
         if (!isSpecial && isValidKeyForMenu(ctx, head.key) === false) {
@@ -103,7 +111,8 @@ export function setupInput(term: Terminal, ctx: GameContext) {
             isEnter: domEvent.key === 'Enter',
             isBackspace: domEvent.key === 'Backspace',
         };
-        if (ctx.input.inFlight) {
+        // Buffer when the gate is shut, or behind earlier keys so input never reorders.
+        if (!isGateOpen(ctx) || ctx.input.userInputBuffer.length > 0) {
             ctx.input.userInputBuffer.push(ev);
             return;
         }
@@ -112,23 +121,25 @@ export function setupInput(term: Terminal, ctx: GameContext) {
 
     ctx.io.submitLineFromMap = (line: string) => {
         if (ctx.input.pendingResolver?.mode === 'char') return;
+        if (!isGateOpen(ctx)) return;
         const trimmed = line.trim();
         if (trimmed.length > 0) term.writeln(trimmed);
         else term.writeln('');
-        onInput(ctx, trimmed);
+        void onInput(ctx, trimmed);
     };
     ctx.io.submitKeyFromMap = (key: string) => {
         if (ctx.input.pendingResolver?.mode === 'char') return;
         const ev: KeystrokeEvent = { key, isEnter: false, isBackspace: false };
-        if (ctx.input.inFlight) {
+        if (!isGateOpen(ctx) || ctx.input.userInputBuffer.length > 0) {
             ctx.input.userInputBuffer.push(ev);
             return;
         }
         processKeystroke(ctx, ev);
     };
+    ctx.input.requestDrain = () => drainInputQueue(ctx);
 }
 
-function onInput(ctx: GameContext, line: string) {
+async function onInput(ctx: GameContext, line: string): Promise<void> {
     if (ctx.autopilot.path.length > 0 && ctx.autopilot.step > 0 && !ctx.autopilot.paused) return;
     if (ctx.input.pendingResolver?.mode === 'line') {
         const r = ctx.input.pendingResolver;
@@ -136,17 +147,19 @@ function onInput(ctx: GameContext, line: string) {
         r.resolve(line);
         return;
     }
-    const result = dispatchByRegistry(ctx, line);
-
-    const finishUp = () => {
+    // Shut the gate for the routine's whole lifetime; awaiting covers sync and
+    // async routines alike, so the finally runs when the routine truly ends.
+    ctx.input.routineRunning = true;
+    try {
+        await dispatchByRegistry(ctx, line);
+    } catch (err) {
+        console.error('Routine error:', err);
+    } finally {
+        ctx.input.routineRunning = false;
         if (!ctx.input.inFlight && !ctx.input.pendingResolver) {
             showPrompt(ctx);
         }
-    };
-    if (result && typeof (result as Promise<unknown>).then === 'function') {
-        void (result as Promise<unknown>).then(finishUp);
-    } else {
-        finishUp();
+        drainInputQueue(ctx);
     }
 }
 

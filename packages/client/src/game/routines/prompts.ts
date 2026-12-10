@@ -5,15 +5,20 @@ import { COMMON } from '../messages/index.js';
 export type PromptCtx = Pick<GameContext, 'io' | 'input'>;
 
 function parkLine(ctx: PromptCtx): Promise<string | null> {
-    return new Promise((resolve) => {
+    const promise = new Promise<string | null>((resolve) => {
         ctx.input.pendingResolver = { mode: 'line', resolve };
     });
+    // The prompt is parked: feed it any keystrokes buffered while the routine ran.
+    ctx.input.requestDrain();
+    return promise;
 }
 
 function parkChar(ctx: PromptCtx): Promise<string | null> {
-    return new Promise((resolve) => {
+    const promise = new Promise<string | null>((resolve) => {
         ctx.input.pendingResolver = { mode: 'char', resolve };
     });
+    ctx.input.requestDrain();
+    return promise;
 }
 
 export async function askLine(ctx: PromptCtx, prompt: string): Promise<string | null> {

@@ -141,6 +141,13 @@ export const turnsAdjusted: EventHandler<'TurnsAdjusted', LifecycleContext> = (c
 };
 
 export const rateLimited: EventHandler<'RateLimited', LifecycleContext> = (ctx) => {
+    // RateLimited means the server discarded our last command without routing it.
+    // If a routine is awaiting that command's reply, it would wait forever: abort it.
+    if (ctx.input.pendingResponse) {
+        const r = ctx.input.pendingResponse;
+        ctx.input.pendingResponse = null;
+        r.resolve(null);
+    }
     if (ctx.autopilot.path.length > 0) {
         const retrySector = ctx.autopilot.path[ctx.autopilot.step - 1];
         if (retrySector !== undefined) {

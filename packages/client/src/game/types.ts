@@ -57,6 +57,10 @@ export interface InputLayer {
         types: Set<string>;
         resolve: (msg: ServerEnvelope | null) => void;
     } | null;
+    /** True while a dispatched routine runs; menu dispatch waits for it, only a parked ask* prompt takes input. */
+    routineRunning: boolean;
+    /** Drains buffered input; assigned by setupInput, called when an ask* prompt parks. */
+    requestDrain: () => void;
 }
 
 export interface PlayerState {

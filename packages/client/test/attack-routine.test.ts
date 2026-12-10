@@ -22,9 +22,14 @@ interface Resolver {
 function createHarness(replies: Record<string, Reply>) {
     const sent: { type: string; [key: string]: unknown }[] = [];
     const written: string[] = [];
-    const input: { pendingResolver: Resolver | null; pendingResponse: Pending | null } = {
+    const input: {
+        pendingResolver: Resolver | null;
+        pendingResponse: Pending | null;
+        requestDrain: () => void;
+    } = {
         pendingResolver: null,
         pendingResponse: null,
+        requestDrain: () => {},
     };
     const ctx = {
         io: {

@@ -124,6 +124,8 @@ export function startGame(universeId: number, termDiv: HTMLElement, onDisconnect
             inputAssembly: '',
             pendingResolver: null,
             pendingResponse: null,
+            routineRunning: false,
+            requestDrain: () => {},
         },
         player: {
             universeId,
@@ -228,6 +230,7 @@ export function startGame(universeId: number, termDiv: HTMLElement, onDisconnect
         ctx.input.inputQueue = [];
         ctx.input.inputAssembly = '';
         ctx.input.inFlight = false;
+        ctx.input.routineRunning = false;
         if (ctx.player.isGuest) {
             term.writeln(render(NOTIFY.deletingGuest, { name: ctx.player.name }));
         }
